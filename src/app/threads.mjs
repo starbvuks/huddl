@@ -112,13 +112,23 @@ async function find({ threads, notes, recall }, text, t) {
     .join('\n\n');
 }
 
+/** Of those who usually start, who can answer here. When none of them can, whoever else is connected; when nobody is, all as before. */
+export function atHand({ setup, catalog, keys, settings }) {
+  const usual = settings.now.lineup,
+    here = usual.filter(s => !setup.out[s.provider]);
+  if (here.length || !catalog?.length) return here.length ? here : usual;
+  const all = catalog.map(p => ({ id: p.id, ready: true })),
+    others = setup.lineup(catalog, [], all, keys.list);
+  return others.length ? others : usual;
+}
 /** A new thread with what the user wants new ones to start with. `extra` is what this one has of its own. */
 export function createThread(app, extra = {}) {
   const now = app.settings.now,
     id = crypto.randomUUID(),
-    lead = !extra.seats && now.lineup.find(s => s.id === set(now, 'builder'));
+    seats = extra.seats ?? atHand(app),
+    lead = !extra.seats && seats.find(s => s.id === set(now, 'builder'));
   const t = openThread(app, id, [], {
-    seats: structuredClone(now.lineup),
+    seats: structuredClone(seats),
     mode: now.mode,
     depth: now.depth,
     files: now.files,

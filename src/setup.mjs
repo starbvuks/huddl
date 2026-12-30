@@ -183,6 +183,7 @@ export class Setup {
     this.way = {};
     this.good = {};
     this.was = {}; // how each stood when it last answered
+    this.out = {}; // who is certainly not there: not installed, or signed out by its own word. Too busy to answer is not that
   }
   async status() {
     if (WIN) await refresh();
@@ -190,7 +191,8 @@ export class Setup {
       Object.entries(this.tools).map(async ([id, t]) => {
         const installed = has(t.cmd) && !this.lent(id),
           models = this.catalog()?.find(p => p.id === id)?.models.length ?? 0;
-        let ready = false;
+        let ready = false,
+          sure = true;
         const w = this.way[id],
           at = w?.step;
         if (installed && !w && Date.now() - (this.good[id] ?? 0) < 30_000) ready = true;
@@ -199,11 +201,13 @@ export class Setup {
             try {
               ready = this.was[id] = await t.signed();
             } catch (e) {
-              ready = saidNo(e) ? (this.was[id] = false) : !!this.was[id];
+              sure = saidNo(e);
+              ready = sure ? (this.was[id] = false) : !!this.was[id];
             }
           if (ready && w === this.way[id] && at !== 'signout') this.good[id] = Date.now();
           else delete this.good[id];
         }
+        this.out[id] = !ready && sure;
         if (ready && w === this.way[id] && (w?.step === 'done' || at === 'window' || (at === 'signin' && !w.again)))
           this.cancel(id); // signed in, whichever way it happened
         return {

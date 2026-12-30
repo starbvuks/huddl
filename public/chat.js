@@ -18,6 +18,7 @@ import {
   manName,
   manFace,
   colorOf,
+  linked,
   modelName,
   byNumber,
   links,
@@ -755,7 +756,7 @@ export function hello() {
   if (!S.cur.messages.length)
     $('list').prepend(
       node(
-        `<div class="hello"><div class="crowd">${S.cur.seats.map(s => face(s, 'big')).join('')}</div>${S.cur.dm ? `<h2>${esc(S.cur.seats[0].name)}</h2><p>Only the two of you see this. The others never hear of it.</p>` : `<h2>${S.cur.room ? 'Nobody has said anything here yet' : 'What are you thinking about?'}</h2><p>${S.cur.room ? esc(S.cur.room.purpose) : 'Everyone hears it at the same moment.'}</p>${S.side || S.cur.room ? '' : `<button class="btn" data-do="folder">${ui['folder-open']}<span class="cut">${S.cur.folder ? esc(S.cur.folder) : 'Work in a folder'}</span></button>`}`}</div>`,
+        `<div class="hello"><div class="crowd">${S.cur.seats.map(s => face(s, 'big')).join('')}</div>${S.cur.dm ? `<h2>${esc(S.cur.seats[0].name)}</h2><p>Only the two of you see this. The others never hear of it.</p>` : `<h2>${S.cur.room ? 'Nobody has said anything here yet' : 'What are you thinking about?'}</h2><p>${S.cur.room ? esc(S.cur.room.purpose) : S.cur.seats.some(s => linked(s.provider)) ? 'Everyone hears it at the same moment.' : 'Nobody here is connected yet. Connect one AI account and you can start.'}</p>${S.side || S.cur.room ? '' : !S.cur.seats.some(s => linked(s.provider)) ? '<button class="btn main" data-do="accounts">Connect an AI account</button>' : `<button class="btn" data-do="folder">${ui['folder-open']}<span class="cut">${S.cur.folder ? esc(S.cur.folder) : 'Work in a folder'}</span></button>`}`}</div>`,
       ),
     );
 }

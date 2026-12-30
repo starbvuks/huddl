@@ -1,5 +1,5 @@
 // Floor: the rooms as rooms. The light is on where somebody works, and a room that waits for the user is the only bright one.
-import { esc, list, modelName, ui, setHtml, node, clock } from './core.js';
+import { esc, linked, list, modelName, ui, setHtml, node, clock } from './core.js';
 import { strides } from './mapdata.js';
 import { roleName } from './roles.js';
 import { pairOf } from './heard.js';
@@ -252,7 +252,9 @@ export function mountFloor(root, api) {
       ? ''
       : p.s.role || p.s.part
         ? roleName(p.s.role || p.s.part)
-        : `Ready, ${modelName(p.s.provider, p.s.model)}`;
+        : linked(p.s.provider)
+          ? `Ready, ${modelName(p.s.provider, p.s.model)}`
+          : 'Not connected';
   };
   // Whoever works says what they are at beside their name, and under it what they did just before.
   const deeds = p => {

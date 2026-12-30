@@ -19,6 +19,7 @@ The first version that anybody can download. Huddl is open source from here on, 
 - Models plan further ahead, start on what is only being tried, and lend a part to whoever is free, so fewer of them wait.
 
 ### Fixed
+- A new thread starts with the models you have connected, also in a copy that had threads before. Without any, it says so and takes you to connecting one.
 - Two OpenCode models in one folder no longer answer in each other's name or lose their tools.
 - A check that says nothing was changed is not kept for later work, and an old check can be taken away.
 - Pictures in a message stay for good, instead of leaving empty frames once the page had changed often enough.

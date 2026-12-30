@@ -7,6 +7,7 @@ import test from 'node:test';
 import { Setup, askedIn, callName } from '../src/setup.mjs';
 import { spelled, troubleOf } from '../public/accounts.js';
 import { Providers } from '../src/providers.mjs';
+import { atHand } from '../src/app/threads.mjs';
 
 const unix = { skip: process.platform === 'win32' && 'the stand-in is a shell script' };
 const here = new URL('.', import.meta.url).pathname;
@@ -114,10 +115,12 @@ test('a tool that does not answer stays as it was, one that says no is out', uni
   s.good = {};
   await writeFile(path.join(dir, 'silent'), '');
   assert.deepEqual(await s.connected(), ['fresh'], 'too busy to answer is not signed out');
+  assert.equal(s.out.fresh, false);
   await rm(path.join(dir, 'silent'));
   await rm(path.join(dir, 'in'));
   s.good = {};
   assert.deepEqual(await s.connected(), []);
+  assert.equal(s.out.fresh, true);
 });
 
 test('an engine that is only lent does not count as connected until the person asks for it', unix, async t => {
@@ -205,4 +208,21 @@ test('a model that cannot be looked up is still spelled properly', () => {
   assert.equal(spelled('claude-opus-5-6'), 'Opus 5.6');
   assert.equal(spelled('kimi-code/k3.1-pro'), 'K3.1 Pro');
   assert.equal(spelled(undefined), '');
+});
+
+test('a new thread starts with whoever can answer here', () => {
+  const usual = ['claude', 'codex', 'mine'].map(id => ({ id, name: id, provider: id, model: 'm' })),
+    app = (out, catalog = null, list = []) => ({
+      setup: { out, lineup: Setup.prototype.lineup },
+      settings: { now: { lineup: usual } },
+      catalog,
+      keys: { list },
+    }),
+    who = a => atHand(a).map(s => s.provider);
+  assert.deepEqual(who(app({})), ['claude', 'codex', 'mine'], 'nobody was asked yet');
+  assert.deepEqual(who(app({ claude: false, codex: true })), ['claude', 'mine'], 'who is signed out stays away');
+  const out = { claude: true, codex: true, mine: true };
+  assert.deepEqual(who(app(out, [])), ['claude', 'codex', 'mine'], 'with nobody at all it says so in the thread');
+  const key = { id: 'k1', name: 'Checker' };
+  assert.deepEqual(who(app(out, [{ ...key, models: [{ id: 'echo-1', name: 'Echo' }] }], [key])), ['k1']);
 });

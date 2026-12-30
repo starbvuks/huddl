@@ -530,6 +530,16 @@ if (part === 'tools') {
       need(docs.length, `no document. ${acts}`);
       return acts;
     });
+} else if (part === 'update') {
+  // Threads from before, and no account: the first screen does not come, so the thread itself has to say what is missing.
+  await step('a copy with threads and no account says so, and takes you to connecting one', async () => {
+    const t = await api('threads', {});
+    await page.evaluate(id => (location.hash = id), t.id);
+    await page.locator('.hello [data-do="accounts"]').click({ timeout: 40_000 });
+    await page.locator('#settings').getByText('Codex', { exact: true }).first().waitFor({ timeout: 10_000 });
+    await shot('nobody-connected');
+    await page.keyboard.press('Escape');
+  });
 } else {
   // A provider with the person's own key, by its address. The one here is made up and answers the same words every time.
   await step('with nothing but an own key: it is tried, kept sealed, Start works and it answers', async () => {

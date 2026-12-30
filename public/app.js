@@ -2105,6 +2105,7 @@ on('usage', d => {
 on('catalog', d => {
   S.catalog = d.catalog;
   drawPeople();
+  if (S.cur && !S.cur.messages.length) hello();
 });
 on('guests', () => drawGuest(true));
 document.addEventListener('guest', () => drawPeople());

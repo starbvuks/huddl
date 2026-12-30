@@ -288,6 +288,8 @@ export const colorOf = id => {
       } // someone from another room keeps their colour
   return i < 0 ? 'var(--faint)' : paint(S.cur.seats[i].color, i);
 };
+/** Whether the AI account somebody needs is there. While that is not known yet, it is. */
+export const linked = p => !S.catalog || S.catalog.some(x => x.id === p);
 export const modelName = (p, m) =>
   (S.catalog?.find(x => x.id === p)?.models.find(x => x.id === m)?.name ?? spelled(m))
     .split('/')
