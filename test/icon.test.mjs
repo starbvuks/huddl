@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = path.join(import.meta.dirname, '..'),
   TOOL = path.join(ROOT, 'mac/icon.mjs');
@@ -209,7 +210,7 @@ test('a look it does not know is refused, with the ones it has', async () => {
 });
 
 test('the look in use is Halo, and it is named in one place', async () => {
-  const { CHOSEN } = await import(TOOL),
+  const { CHOSEN } = await import(pathToFileURL(TOOL)),
     dir = await tmp(),
     other = await tmp();
   assert.equal(CHOSEN, 'halo');
@@ -241,7 +242,7 @@ test('both builds draw the chosen look unless told another, or the old one', asy
 });
 
 test('the Windows icon kept in the project is the new one', async () => {
-  const { render, CHOSEN } = await import(TOOL),
+  const { render, CHOSEN } = await import(pathToFileURL(TOOL)),
     ico = await readFile(path.join(ROOT, 'windows/icon.ico'));
   for (let i = 0; i < ico.readUInt16LE(4); i++) {
     const e = 6 + i * 16,
@@ -256,7 +257,7 @@ test('the Windows icon kept in the project is the new one', async () => {
 test('the site serves the new icon as its logo and tab icon, and the big one keeps its live eyes', {
   timeout: 30_000,
 }, async () => {
-  const { render, CHOSEN, LOOKS } = await import(TOOL),
+  const { render, CHOSEN, LOOKS } = await import(pathToFileURL(TOOL)),
     { spawn } = await import('node:child_process'),
     net = await import('node:net');
   const port = await new Promise(yes => {
@@ -321,7 +322,7 @@ test('the site serves the new icon as its logo and tab icon, and the big one kee
 });
 
 test('the app itself shows the new icon on its tab', async () => {
-  const { render, CHOSEN } = await import(TOOL),
+  const { render, CHOSEN } = await import(pathToFileURL(TOOL)),
     page = await readFile(path.join(ROOT, 'public/index.html'), 'utf8');
   const data = page.match(/<link rel="icon" href="data:image\/png;base64,([^"]+)"/);
   assert.ok(data, 'the tab icon is a picture kept in the page, so it needs no request');

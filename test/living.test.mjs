@@ -1324,6 +1324,12 @@ test('what they say a second time becomes one thing with all their words, goes f
     h.do(who, { action: 'done', id, result: 'The home screen is new', proof: says('price.mjs', 'm.price === 6') });
   await assert.rejects(done, /said this 2 times[\s\S]*would they say it again/);
   await done().catch(e => assert.doesNotMatch(e.message, /would they say it again/));
+  const eye = h.main.meta.seats.find(s => soul(h.main, s) === h.job(id).checker);
+  if (h.job(id).state === 'check') await h.do(eye.id, { action: 'check', id, ok: true, note: 'It looks good to me' });
+  await until(() => h.job(id).state === 'done');
+  h.main.say('no, the home screen is still not there');
+  await until(() => h.main.jobs.at(-1).said?.length && h.main.jobs.at(-1).id !== id && h.main.jobs.at(-1).by);
+  assert.notEqual(h.main.jobs.at(-1).by, h.me(who), 'somebody else has a go');
 });
 test('a check that only holds for one change does not forbid the next, and an old one can be taken away', async t => {
   assert.ok(ofTheMoment('git diff --exit-code v1 HEAD -- app/'));

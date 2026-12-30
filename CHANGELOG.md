@@ -13,7 +13,7 @@ The first version that anybody can download. Huddl is open source from here on, 
 
 ### Changed
 - What you ask for goes before what the models came up with themselves.
-- When you say something again, because what was made did not settle it, it becomes one piece of work with all your words, goes first, and is held against them sentence by sentence before it counts as done.
+- When you say something again, because what was made did not settle it, it becomes one piece of work with all your words, goes first and to somebody else than before, and is held against them sentence by sentence before it counts as done.
 - Being let down by how something looks or how slowly it comes along is understood as work, also when you do not say what to do.
 - What is judged by eye is looked at while it is made and handed in with a picture, instead of with a test. Nothing is installed in your project for a proof.
 - Models plan further ahead, start on what is only being tried, and lend a part to whoever is free, so fewer of them wait.

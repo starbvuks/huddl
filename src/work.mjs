@@ -639,6 +639,21 @@ export class Work {
         !j.look &&
         (j.said?.some(n => said.includes(n)) || said.includes(j.n)),
       old = (on && same(on) && on) || this.jobs(t).findLast(j => same(j) && !j.from);
+    const made = [
+        ...new Set(
+          this.jobs(t)
+            .filter(
+              j =>
+                j.state === 'done' &&
+                j.by &&
+                !j.from &&
+                !j.look &&
+                (said.includes(j.n) || j.said?.some(n => said.includes(n))),
+            )
+            .map(j => j.by),
+        ),
+      ],
+      others = t.heard().some(id => !made.includes(soul(t, t.seat(id))) && !t.seat(id).ice);
     if (!old || (want && old.by && old.by !== want))
       return this.save(t, {
         id: crypto.randomUUID().slice(0, 4),
@@ -647,7 +662,8 @@ export class Work {
         n: m.n,
         said,
         ...(x.eye ? { eye: true } : {}),
-        ...(want ? { for: want, named: true } : {}),
+        // Whoever made what did not settle it sees it with the same eyes again. Somebody else has it now, if there is one.
+        ...(want ? { for: want, named: true } : made.length && others ? { not: made } : {}),
         state: 'open',
         by: null,
         from: null,

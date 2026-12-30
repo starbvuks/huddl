@@ -28,11 +28,10 @@ const live = { webAt: async port => (port === 5173 ? '127.0.0.1' : '') };
 test('what can be seen is told from what cannot', async () => {
   const on = async (file, text, all = {}) =>
     (
-      await surfaceOf(
-        `/p/${file}`,
-        '/p',
-        async f => all[f] ?? (f === `/p/${file}` ? text : Promise.reject(new Error())),
-      )
+      await surfaceOf(`/p/${file}`, '/p', async f => {
+        const at = f.replaceAll('\\', '/'); // as Windows writes it
+        return all[at] ?? (at === `/p/${file}` ? text : Promise.reject(new Error()));
+      })
     )?.on ?? null;
   assert.equal(await on('a/HomeFeedView.swift', SWIFT), 'app');
   assert.equal(await on('Store.swift', 'import Foundation\nstruct Store {}'), null);

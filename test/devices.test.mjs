@@ -296,7 +296,9 @@ test('hearing when an app was started works like any other event, and says who, 
 const U = '06DFA400-56E3-41F5-9365-F13E6DBFFDC6',
   row = (pid, when, app = 'Shop', bin = app) =>
     ` ${pid} ${when} /Users/me/Library/Developer/CoreSimulator/Devices/${U}/data/Containers/Bundle/Application/AB-12/${app}.app/${bin}`;
-test('an app a model started in its own shell is noticed once, and only while a command runs', async t => {
+// Simulators only exist on a Mac, and so do the paths of what runs in them.
+const onMac = { skip: process.platform === 'win32' && 'there are no simulators on Windows' };
+test('an app a model started in its own shell is noticed once, and only while a command runs', onMac, async t => {
   const now = new Date(),
     at = `${now.toDateString().slice(0, 10).replace(/ 0/, '  ')} ${now.toTimeString().slice(0, 8)} ${now.getFullYear()}`,
     ps = [row(5, 'Mon Jan  5 10:00:00 2026', 'Old'), row(7, at), row(8, at, 'Shop', 'ShopWidget')].join('\n');
