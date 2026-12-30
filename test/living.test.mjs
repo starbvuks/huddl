@@ -1213,7 +1213,7 @@ test('who should make it and what others can add is read from the answer, and no
 });
 
 test('what comes next starts on top of a part that is only being tried, and comes in after it', async t => {
-  const h = await project(t);
+  const h = await project(t, { turn: busy });
   h.work.quickMs = 50;
   const [a] = h.work.live(h.main);
   assert.equal(a, undefined);

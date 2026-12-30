@@ -5,6 +5,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { appendFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -321,18 +322,17 @@ if (part === 'update') {
   feed.close();
 }
 
-// On many computers Windows keeps Codex's two ports for itself, for Hyper-V or WSL, and the sign-in page cannot come back
-// to it. Here it is made to, the same way Windows does it.
+// On many computers Codex's two ports are taken, by Windows itself for Hyper-V or WSL or by another program, and the
+// sign-in page cannot come back to it. A port kept with netsh can still be opened by name, so here they are really taken.
 if (part === 'codex') {
   const wayOf = async () => (await api('setup')).find(t => t.id === 'codex'),
     card = page.locator('#welcome [data-t="codex"]'),
-    netsh = (...a) => {
-      try {
-        return execFileSync('netsh', ['int', 'ipv4', ...a], { encoding: 'utf8' }).trim();
-      } catch (e) {
-        return `${e.stdout ?? ''}${e.message}`.trim();
-      }
-    },
+    hold = port =>
+      new Promise((ok, no) => {
+        const s = net.createServer(c => c.destroy());
+        s.once('error', no);
+        s.listen(port, '127.0.0.1', () => ok(s));
+      }),
     code = (ms = 60_000) => {
       let last;
       return until(
@@ -348,11 +348,16 @@ if (part === 'codex') {
       });
     },
     shown = async way => {
-      await wait(1500);
+      const from = Date.now();
+      await card
+        .locator('a[data-code]')
+        .waitFor({ timeout: 20_000 })
+        .catch(async () => {
+          const text = (await card.innerText()).replace(/\s+/g, ' ');
+          throw new Error(`the page does not show the code. By code: ${way.byCode}. It says: ${text}`);
+        });
       await card.scrollIntoViewIfNeeded();
-      if (!way.byCode || !(await card.locator('a[data-code]').count()))
-        throw new Error('the page does not show the code');
-      return new URL(way.url).host;
+      return `${new URL(way.url).host}, on the page after ${Date.now() - from} ms`;
     };
   await step('Codex installs and opens its sign-in page', async () => {
     await card.locator('[data-act="connect"]').click();
@@ -369,18 +374,15 @@ if (part === 'codex') {
   });
   await api('setup', { do: 'cancel', id: 'codex' }).catch(() => {});
   await wait(1500);
-  await step('with its ports kept by Windows, Codex goes on with a code by itself', async () => {
-    const add = [1455, 1457].map(p => netsh('add', 'excludedportrange', 'tcp', String(p), '1')).join(' / ');
+  await step('with its ports taken, Codex goes on with a code by itself', async () => {
+    const held = [];
     try {
+      for (const p of [1455, 1457]) held.push(await until(() => hold(p), 20_000, `port ${p} was never free`));
       await api('setup', { do: 'connect', id: 'codex' });
-      const host = await shown(await code());
-      await shot('codex-ports-kept');
-      return `${host}, ${add}`;
-    } catch (e) {
-      await shot('codex-ports-kept');
-      throw new Error(`${e.message} (${add})`);
+      return await shown(await code());
     } finally {
-      for (const p of [1455, 1457]) netsh('delete', 'excludedportrange', 'tcp', String(p), '1');
+      await shot('codex-ports-taken');
+      for (const s of held) s.close();
       await api('setup', { do: 'cancel', id: 'codex' }).catch(() => {});
     }
   });
