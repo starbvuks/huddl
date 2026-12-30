@@ -1,0 +1,16 @@
+{
+  // Only a check of the JSDoc types, with `npm run types`. Nothing is compiled: Node and the page run the files as they are.
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
+    "target": "esnext",
+    "module": "nodenext",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": ["node"],
+    "skipLibCheck": true,
+    "strict": false
+  },
+  // The core, and everything it imports. Add a file here when it passes.
+  "files": ["src/thread.mjs", "src/work.mjs", "src/rooms.mjs", "src/types.d.ts"]
+}

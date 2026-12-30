@@ -1,0 +1,47 @@
+# Lint, types and tests on the three systems Huddl runs on. The Windows installer has its own workflow, started by hand.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: Linux, runner: ubuntu-latest }
+          - { system: macOS, runner: macos-latest }
+          - { system: Windows, runner: windows-latest }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      # The runner's own temp folder on Windows has a shortened name (RUNNER~1), which people's computers rarely have.
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p /d/tmp
+          echo 'TEMP=D:\tmp' >> "$GITHUB_ENV"
+          echo 'TMP=D:\tmp' >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run types
+      # The code view, charts and terminal of the page are made from npm packages and are not in Git.
+      - run: npm run build
+      - run: node --test --test-force-exit --test-timeout=90000 --test-reporter=spec

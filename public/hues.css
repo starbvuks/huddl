@@ -1,0 +1,115 @@
+/* Choosing a colour, for one person or for everyone. */
+.tones {
+  display: grid;
+  grid-template-columns: repeat(9, 18px);
+  gap: 9px;
+  padding: 2px 3px 0;
+}
+.edit .tones {
+  padding: 0 12px 13px 61px;
+  margin-top: -4px;
+}
+.tones [data-tone] {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+  transition: transform 0.12s var(--out);
+}
+.tones [data-tone]::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.tones [data-tone]:hover {
+  transform: scale(1.12);
+}
+.tones [data-tone][aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--pop),
+    0 0 0 3.5px var(--c);
+}
+.tones [data-tone="own"]:not([aria-pressed="true"]) {
+  background: conic-gradient(#e5484d, #eaa91c, #46b368, #12a5b8, #3e6fe0, #a552dd, #e5484d);
+}
+.tone-own {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 74px;
+  gap: 4px 12px;
+  align-items: center;
+  padding-top: 4px;
+}
+.tone-own[hidden] {
+  display: none;
+}
+.tone-own .field {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  font: 12px / 1 var(--mono);
+}
+.tone-own [type="range"] {
+  min-width: 0;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: none;
+}
+.tone-own [type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--track);
+}
+.tone-own [type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.18),
+    0 1px 3px rgb(0 0 0 / 0.3);
+}
+.patterns {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 6px;
+  justify-content: start;
+}
+.dresser .patterns {
+  grid-template-columns: 1fr;
+  padding: 2px 6px 8px;
+}
+.patterns button {
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 8px;
+}
+.patterns button:hover {
+  background: var(--fill-2);
+}
+.patterns [aria-pressed="true"] {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+.patterns i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4.5px;
+  background: var(--c);
+}
+.dresser h4 {
+  margin: 0;
+  padding: 10px 11px 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.dyer .tones {
+  padding: 12px 13px 13px;
+}

@@ -1,0 +1,12 @@
+Huddl for Apple Silicon
+
+Requires macOS 14 or later on an Apple-Silicon Mac. Intel Macs are not supported by this package.
+
+1. Keep the whole Huddl folder together and double-click “Install Huddl.command”.
+2. If macOS blocks the unsigned installer, right-click it and choose Open. Review it first if you prefer: it is a plain text shell script.
+3. The installer puts Huddl in your home folder’s Applications directory and starts its local background service. No admin password, Node installation or npm install is needed.
+4. Open Huddl from that Applications folder. You can move it to /Applications later.
+
+The installer copies the app and runtime but never touches your conversations. If Huddl is already installed, it leaves the existing runtime and conversations alone and opens the app.
+
+Huddl’s service listens only on 127.0.0.1. AI providers still need their own sign-ins, and what you send to a provider goes to that provider.

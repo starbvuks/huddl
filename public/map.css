@@ -1,0 +1,1601 @@
+/* The map. Three drawings of one picture: Floor (fl-), Weave (wv-) and Engine (en-), and what they share (mp-).
+   Everybody has their own colour, set as --c and evened out here so none of them shouts. Nothing in here moves on its own. */
+#map {
+  --ml: 0.7;
+  --mc: 0.19;
+  --dimmed: 30%;
+  --room: var(--fill);
+  --cold: var(--ice);
+  padding: 0;
+  overflow: hidden;
+}
+[data-theme="light"] #map {
+  --ml: 0.6;
+  --mc: 0.19;
+  --dimmed: 36%;
+}
+[data-glassy] #map {
+  --room: var(--v-card);
+}
+#map:not([hidden]) {
+  display: flex;
+}
+#map [style*="--c:"] {
+  --p: oklch(from var(--c) var(--ml) min(c * 1.35, var(--mc)) h);
+}
+#map svg {
+  flex: none;
+}
+.mp {
+  user-select: none;
+  -webkit-user-select: none;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+}
+.mp-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.mp-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mp-side {
+  flex: 0 0 clamp(320px, 38%, 460px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#map :is(i, u, em) {
+  font-style: normal;
+  text-decoration: none;
+}
+#map :focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.mp-sum {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  padding-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.mp-sum b {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.mp-sum span {
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp-sum b:empty {
+  display: none;
+}
+.mp-need {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--solid);
+  color: var(--on-solid);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex: none;
+}
+.mp-need:active {
+  transform: scale(0.97);
+}
+/* a face */
+.mp-face {
+  width: var(--z);
+  height: var(--z);
+  flex: none;
+  border-radius: calc(var(--z) * 0.3);
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--z) * 0.54);
+  background: color-mix(in oklab, var(--p) 20%, var(--card));
+  color: var(--p);
+}
+.mp-face.on {
+  background: linear-gradient(160deg, color-mix(in oklab, var(--p) 86%, #fff), var(--p) 70%);
+  color: #fff;
+}
+[data-faces="solid"] .mp-face:not(.cold, .hush) {
+  background: var(--c);
+  color: oklch(from var(--c) clamp(0.2, (0.7 - l) * 1000, 1) 0.015 h);
+}
+[data-faces="solid"] .mp-face.on {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--p) 34%, transparent);
+}
+.mp-face.cold {
+  background: color-mix(in oklab, var(--cold) 16%, var(--card));
+  color: color-mix(in oklab, var(--cold) 70%, var(--card));
+}
+.mp-face.hush {
+  opacity: 0.55;
+}
+.mp-face.none {
+  background: var(--fill-2);
+  color: var(--dim);
+}
+.mp-face.photo {
+  background: none;
+}
+.mp-face.photo img.own {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  font-size: inherit;
+}
+.mp-face.photo.on {
+  box-shadow: 0 0 0 2px var(--p);
+}
+.mp-face.you {
+  border-radius: 50%;
+}
+.mp-face.you .face {
+  --s: var(--z);
+}
+.mp-two {
+  display: flex;
+  gap: 5px;
+}
+/* a question, on whatever is bright because of it */
+.mp-ask p {
+  font-weight: 500;
+  line-height: 18px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.mp-ask > div {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mp-ask button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--on-solid);
+  color: var(--solid);
+}
+.mp-ask button + button {
+  background: color-mix(in oklab, var(--on-solid) 14%, transparent);
+  color: var(--on-solid);
+}
+.mp-ask button:active {
+  transform: scale(0.97);
+}
+.mp-ask .more {
+  flex: 0 0 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  font-size: 14px;
+}
+.mp-ask .more svg {
+  transform: rotate(45deg);
+}
+.mp-ask.sent {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.mp-sheet .mp-ask {
+  margin: 0 8px 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.mp-dot {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--p);
+  pointer-events: none;
+  z-index: 6;
+}
+/* a closer look: rises from the bottom, stands at the side when there is room */
+.mp-sheet {
+  user-select: text;
+  -webkit-user-select: text;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 40;
+  max-height: 74%;
+  padding: 2px 4px 4px;
+  border-radius: 16px;
+  background: var(--pop);
+  box-shadow: var(--float);
+  overflow-y: auto;
+  scrollbar-width: none;
+  transform: translateY(calc(100% + 16px));
+  visibility: hidden;
+  transition:
+    transform 0.22s var(--out),
+    visibility 0s 0.22s;
+}
+.mp-sheet.up {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.3s var(--out);
+}
+.mp.wide .mp-sheet {
+  left: auto;
+  right: 12px;
+  top: 4px;
+  bottom: auto;
+  width: 340px;
+  max-height: calc(100% - 100px);
+  transform: translateX(calc(100% + 24px));
+}
+.mp.wide .mp-sheet.up {
+  transform: none;
+}
+/* Beside a narrow map there is no room, so the closer look takes the lower part and the map draws itself again in what is left: who talks with whom stays in sight. */
+.mp:not(.wide) .mp-sheet {
+  max-height: 44%;
+  left: 12px;
+  right: 12px;
+}
+.mp.closer:not(.wide) {
+  padding-bottom: calc(var(--low, 44%) + 16px);
+}
+.mp.lined:not(.wide) {
+  padding-bottom: 0;
+}
+.mp.lined:not(.wide) .mp-stage {
+  flex: 0 0 min(412px, 54%);
+}
+.mp.lined:not(.wide) .mp-sheet {
+  top: min(412px, 54%);
+  bottom: auto;
+  max-height: calc(100% - min(412px, 54%) - 8px);
+}
+.mp.closer:not(.wide) .mp-foot {
+  display: none;
+}
+.mp.wide.closer .mp-stage:not(:has(.mp-side)) {
+  padding-right: 356px;
+}
+.mp-back {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 60%;
+  height: 28px;
+  padding: 0 10px 0 7px;
+  gap: 5px;
+  border-radius: 8px;
+  font-weight: 500;
+  background: var(--fill);
+}
+.mp-back:hover {
+  background: var(--fill-2);
+}
+.mp-back + .mp-sum {
+  display: none;
+}
+.mp-sheet .group {
+  margin-bottom: 10px;
+}
+.mp-sheet .facts {
+  margin-bottom: 10px;
+}
+.mp-sheet .meter i {
+  background: linear-gradient(90deg, var(--a), var(--b));
+}
+.mp-sheet .said {
+  align-items: center;
+  padding: 6px 12px;
+}
+.mp-sheet .said .num {
+  color: var(--faint);
+  font-size: 12px;
+}
+.mp-wrong {
+  padding: 0 10px 10px;
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+.mp-jobrow small {
+  max-width: 45%;
+}
+.mp-jobrow > i,
+.fl-jobs i,
+.en-row u {
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+  flex: none;
+  background: var(--p, var(--dim));
+}
+:is(.mp-jobrow > i, .fl-jobs i).open,
+.en-row.open u {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+:is(.mp-jobrow > i, .fl-jobs i):is(.doing, .paused),
+.en-row:is(.doing, .paused) u {
+  background: color-mix(in oklab, var(--p) 34%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--p);
+}
+:is(.mp-jobrow > i, .fl-jobs i).check,
+.en-row.check u {
+  background: linear-gradient(90deg, var(--p) 50%, transparent 50%);
+  box-shadow: inset 0 0 0 1.5px var(--p);
+}
+.mp-found {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+/* time */
+.mp-foot {
+  position: relative;
+  flex: none;
+  padding: 14px 14px 8px 44px;
+}
+.mp-foot[hidden],
+.mp-foot.bare {
+  display: none;
+}
+.holding .mp-foot.bare {
+  display: block;
+  min-height: 60px;
+}
+.mp-play {
+  position: absolute;
+  left: 9px;
+  top: 20px;
+}
+.mp-time {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mp-bars {
+  height: 38px;
+  display: flex;
+  align-items: flex-end;
+}
+.mp-bars span {
+  flex: 1;
+  min-width: 0;
+  padding: 0 1px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1px;
+  position: relative;
+}
+.mp-bars i {
+  width: 100%;
+  max-width: 7px;
+  align-self: center;
+  background: var(--p);
+  border-radius: 1px;
+  min-height: 1px;
+}
+.mp-bars span:not(:has(i)) {
+  box-shadow: inset 0 -1px var(--fill-2);
+}
+.mp-bars .you::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--text);
+}
+.mp-bars span:hover i {
+  filter: none;
+  opacity: 0.8;
+}
+.mp-at {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -5px;
+  height: 46px;
+  pointer-events: none;
+  border-radius: 4px;
+}
+.mp-at i {
+  position: absolute;
+  left: -1px;
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--text);
+}
+.mp-at:focus-visible {
+  outline: 0 !important;
+}
+.mp-at:focus-visible i {
+  width: 4px;
+  left: -2px;
+  background: var(--accent);
+}
+.mp-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mp-when span:last-child {
+  margin-left: auto;
+}
+.mp-when button {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-weight: 500;
+  background: var(--fill-2);
+  color: var(--text);
+}
+.past .mp-when span:first-child {
+  color: var(--text);
+  font-weight: 500;
+  margin-right: auto;
+}
+.past .mp-when span:last-child {
+  display: none;
+}
+.mp-drop {
+  position: absolute;
+  inset: 6px 12px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  font-weight: 500;
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
+}
+.holding .mp-drop:not([hidden]) {
+  opacity: 1;
+}
+.holding .mp-foot:has(.mp-drop:not([hidden])) :is(.mp-time, .mp-play) {
+  visibility: hidden;
+}
+.mp-drop.over {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+/* ---------- Floor ---------- */
+.fl {
+  padding: 2px 12px 0;
+}
+.fl-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.fl-body.more {
+  overflow-y: auto;
+  overflow-x: clip;
+  scrollbar-width: none;
+}
+.fl-rooms,
+.fl-seats {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.fl-room {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 14px;
+  background: var(--room);
+  overflow: hidden;
+  transition:
+    transform 0.36s var(--out),
+    background-color 0.12s;
+  outline-offset: -2px !important;
+}
+.fl-room:hover {
+  background: linear-gradient(var(--fill) 0 0), var(--room);
+}
+.fl-room.over {
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+.fl-room.here {
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.fl-light {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+  background: radial-gradient(
+    50% 82% at 50% 100%,
+    color-mix(in oklab, var(--p) 44%, transparent),
+    color-mix(in oklab, var(--p) 18%, transparent) 46%,
+    transparent
+  );
+}
+.fl-light.on {
+  opacity: 1;
+}
+[data-theme="light"] .fl-light {
+  background: radial-gradient(
+    50% 82% at 50% 100%,
+    color-mix(in oklab, var(--p) 34%, transparent),
+    color-mix(in oklab, var(--p) 13%, transparent) 46%,
+    transparent
+  );
+}
+.fl-head {
+  position: absolute;
+  left: 13px;
+  right: 12px;
+  top: 9px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fl-head > :is(b, button) {
+  font-weight: 600;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.fl-head > button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--faint);
+}
+.fl-head em {
+  color: var(--faint);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.fl-jobs {
+  display: flex;
+  gap: 0;
+  margin-left: auto;
+  flex: none;
+}
+.fl-jobs i {
+  position: relative;
+  margin: 0 2px;
+}
+.fl-jobs i::after {
+  content: "";
+  position: absolute;
+  inset: -6px -2px;
+}
+.fl-last {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  top: 29px;
+  height: 18px;
+  line-height: 18px;
+  font-size: 12px;
+  color: color-mix(in oklab, var(--text) 72%, transparent);
+}
+.fl-last b {
+  font-weight: 600;
+  color: var(--text);
+}
+button.fl-last:hover {
+  color: var(--text);
+}
+.fl-room.ask {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.fl-room.ask .mp-ask {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  bottom: 12px;
+}
+.fl-room.ask .fl-rods {
+  display: none;
+}
+.fl-room.ask .fl-jobs i {
+  --p: var(--on-solid);
+  --faint: color-mix(in oklab, var(--on-solid) 50%, transparent);
+}
+.fl-room.closed .fl-head {
+  top: 8px;
+}
+.fl-room.closed {
+  color: var(--dim);
+}
+.fl-room.closed .fl-head > :is(b, button) {
+  font-weight: 500;
+}
+.fl-links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 2;
+}
+.fl-links path {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: var(--o, 0.8);
+  transition: opacity 0.14s;
+}
+.fl-links .reach {
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+.fl-links stop {
+  stop-color: var(--p);
+}
+.fl-tie.faint path {
+  opacity: 0.38;
+}
+.fl-tie.set path:not(.reach) {
+  stroke-dasharray: 1 6;
+  opacity: 0.7;
+}
+.fl-tie:hover path,
+.fl-tie.hot path {
+  opacity: 1;
+}
+.picked .fl-tie:not(.hot) path {
+  opacity: 0.12;
+}
+.holding .fl-links {
+  opacity: 0.25;
+}
+.fl-seat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: var(--cw);
+  margin-left: calc(var(--cw) / -2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 0.44s cubic-bezier(0.65, 0, 0.2, 1),
+    opacity 0.14s;
+}
+.fl-seat.held {
+  transition: none;
+  z-index: 20;
+}
+.fl-seat:active .mp-face {
+  transform: scale(0.96);
+}
+.fl-seat:hover .mp-face:not(.you) {
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--p) 40%, transparent);
+}
+.fl-seat > b {
+  font-weight: 500;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 0 4px;
+  line-height: 18px;
+}
+.fl-seat > small {
+  font-size: 11.5px;
+  line-height: 16px;
+  max-width: 100%;
+  padding: 0 4px;
+  color: color-mix(in oklab, var(--text) 68%, transparent);
+}
+.fl-seat.wrong small {
+  color: var(--bad);
+}
+.picked .fl-seat:not(.hot, .near) {
+  opacity: 0.4;
+}
+.fl-seat.hot .mp-face,
+.fl-seat.over .mp-face {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--text) !important;
+}
+.fl-seat.on-ask > :is(b, small) {
+  color: var(--on-solid);
+}
+.fl-seat.low > b {
+  margin-top: 22px;
+}
+.fl-seat.slim > b {
+  font-size: 12px;
+  padding: 0;
+}
+.fl-face {
+  position: relative;
+  display: block;
+}
+.fl-seat:focus-visible {
+  outline: 0 !important;
+}
+.fl-seat:focus-visible .mp-face {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+.fl-seat.on-ask:focus-visible .mp-face {
+  outline-color: var(--on-solid);
+}
+.fl-mark {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  background: var(--dim);
+  color: var(--bg);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.fl-mark.cold {
+  background: var(--cold);
+}
+.fl-mark.wrong {
+  background: var(--bad);
+}
+.fl-aim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 21;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--solid);
+  color: var(--on-solid);
+  font-size: 12px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.fl-rods {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0.4;
+  transition: opacity 0.4s ease;
+}
+.fl-rods.on {
+  opacity: 1;
+}
+.fl-rods i {
+  width: 7px;
+  height: 100%;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.fl-rods u {
+  width: 4px;
+  border-radius: 2px 2px 0 0;
+  transform-origin: bottom;
+  background: linear-gradient(to top, color-mix(in oklab, var(--p) 12%, transparent), var(--p));
+}
+.fl-rods .say {
+  background: var(--p);
+}
+.fl-rods .no {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+.fl-rods .yes {
+  background: var(--text);
+}
+.fl-rods:hover {
+  opacity: 1;
+}
+.fl-rods:hover u {
+  opacity: 0.5;
+}
+.fl-rods i:hover u {
+  opacity: 1;
+}
+.fl-you {
+  position: absolute;
+  left: 66px;
+  right: 14px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 18px;
+}
+.fl-you b {
+  font-weight: 600;
+}
+.fl-you small {
+  font-size: 12px;
+  color: var(--dim);
+}
+.fl-seat.bare > b {
+  display: none;
+}
+.fl-room.desk .fl-head {
+  height: auto;
+  align-items: flex-start;
+  line-height: 18px;
+}
+.fl-room.desk .fl-head > b {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex: 1;
+}
+.picked .fl-you {
+  opacity: 0.4;
+}
+.fl-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.fl-list h5 {
+  height: 34px;
+  margin: 0;
+  padding: 12px 13px 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--faint);
+}
+.fl-list button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--dim);
+}
+.fl-list button:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.fl-list .cut {
+  flex: 1;
+}
+.fl-list button > :is(svg, i) {
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+.fl-list em {
+  font-size: 12px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+/* ---------- Weave ---------- */
+.wv {
+  position: relative;
+}
+.wv-top {
+  position: relative;
+  flex: none;
+  z-index: 5;
+}
+.wv-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  outline-offset: -2px !important;
+  cursor: grab;
+}
+.pulling .wv-scroll {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wv-run {
+  position: relative;
+}
+.wv-run > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  width: auto;
+  height: auto;
+}
+.wv-run path {
+  fill: none;
+}
+.wv-one {
+  transition: opacity 0.14s;
+}
+.wv-lit {
+  stop-color: var(--p);
+}
+.wv-dim {
+  stop-color: color-mix(in oklab, var(--p) var(--dimmed), var(--bg));
+}
+.you .wv-dim {
+  stop-color: color-mix(in oklab, var(--text) 24%, var(--bg));
+}
+.wv-tie path {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+.wv-tie circle,
+.wv-in {
+  fill: #fff;
+}
+.wv-in {
+  stroke: rgb(0 0 0 / 0.3);
+  stroke-width: 3;
+}
+[data-theme="light"] :is(.wv-tie path) {
+  stroke: #111;
+}
+[data-theme="light"] .wv-tie circle {
+  fill: #111;
+}
+.wv.picked .wv-run [data-of] {
+  opacity: 0.14;
+}
+.wv.picked .wv-run [data-of].me {
+  opacity: 1;
+}
+.wv-who {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: block;
+}
+.wv-who.glide {
+  transition: transform 0.4s cubic-bezier(0.65, 0, 0.2, 1);
+}
+.wv-who.gone {
+  visibility: hidden;
+}
+.wv-who .mp-face {
+  border-radius: 6px 6px 0 0;
+  font-size: calc(var(--z) * 0.64);
+}
+.wv-who .mp-face.you,
+.wv-who .mp-face.you .face {
+  border-radius: 9px 9px 0 0;
+}
+.wv-who.hot .mp-face {
+  box-shadow: 0 0 0 2px var(--text);
+}
+.wv-rooms {
+  position: absolute;
+  right: 8px;
+  bottom: 5px;
+  display: grid;
+}
+.wv-rooms time {
+  font-size: 12px;
+  line-height: 20px;
+  padding: 0 8px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.wv-room {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  min-width: 0;
+  font-weight: 500;
+}
+.wv-room:hover {
+  background: var(--fill);
+}
+.wv-room u {
+  display: flex;
+  min-width: 12px;
+  flex: none;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.wv-room u i {
+  flex: 1 0 6px;
+  height: 12px;
+  background: var(--p);
+}
+.wv-room span {
+  flex: 1;
+}
+.wv-room em {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.wv-room.ask {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+.wv-room.ask em {
+  color: inherit;
+  opacity: 0.7;
+}
+.wv-t {
+  position: absolute;
+  right: 8px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 0 6px 0 8px;
+  border-radius: 6px;
+  color: var(--dim);
+}
+.wv-t:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.wv-t span {
+  flex: 1;
+}
+.wv-t:is(.in, .room, .you) {
+  color: var(--text);
+}
+.wv-t:is(.in, .room) span {
+  font-weight: 500;
+}
+.wv-t.in {
+  animation: none;
+}
+.wv-t em {
+  font-size: 11px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.wv-t svg {
+  font-size: 13px;
+  color: var(--p, var(--text));
+}
+.wv-t u {
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--p, var(--text));
+  flex: none;
+  margin: 0 5px;
+}
+.wv-t.deep {
+  height: auto;
+  min-height: 22px;
+  align-items: flex-start;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  line-height: 16px;
+}
+.wv-t.deep .cut {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.wv-t.deep :is(u, svg) {
+  margin-top: 2px;
+}
+.wv.tight .wv-t em,
+.wv.tight .wv-room em {
+  display: none;
+}
+.wv.large .wv-t,
+.wv.large .wv-rooms {
+  right: auto;
+  width: min(620px, 62%);
+}
+.wv-ask {
+  margin: 2px 12px 10px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: var(--solid);
+  color: var(--on-solid);
+  flex: none;
+}
+.wv-back {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  margin-left: -34px;
+  width: 68px;
+  justify-content: center;
+  z-index: 8;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--solid);
+  color: var(--on-solid);
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.wv-back[hidden] {
+  display: none;
+}
+
+/* ---------- Engine ---------- */
+.en {
+  gap: 0;
+}
+.en-ask {
+  margin: 2px 12px 8px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: var(--solid);
+  color: var(--on-solid);
+  flex: none;
+}
+.en-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.en-chart {
+  position: relative;
+  flex: 1 1 340px;
+  min-height: 200px;
+  margin: 4px 14px 0;
+}
+.en-levels {
+  position: absolute;
+  inset: 0 0 28px;
+}
+.en-levels div {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+.en-levels span {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--faint);
+}
+.en-bank {
+  position: absolute;
+  inset: 0 0 28px 60px;
+  display: flex;
+  gap: 14px;
+}
+.en-room {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  flex: var(--n) 1 0;
+  min-width: 0;
+  max-width: calc(var(--n) * 72px);
+}
+.en.large .en-room {
+  max-width: calc(var(--n) * 92px);
+}
+.en-room > button {
+  position: absolute;
+  left: -4px;
+  right: -8px;
+  bottom: -26px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.en-room > button:hover {
+  color: var(--text);
+  background: var(--fill);
+}
+.en-tube {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 9px;
+  background: var(--room);
+  overflow: hidden;
+  transition: opacity 0.14s;
+  outline-offset: 1px !important;
+}
+.en-tube.back {
+  opacity: 0.4;
+}
+.en-rod {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.5s var(--out);
+}
+.en-fill {
+  position: absolute;
+  inset: 0 0 -20px;
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(to top, transparent 20%, color-mix(in oklab, var(--p) 34%, transparent));
+}
+.en-tube:is(.done) .en-fill {
+  background: linear-gradient(to top, color-mix(in oklab, var(--p) 26%, transparent), var(--p) 88%);
+}
+.en-tube.open .en-rod {
+  visibility: hidden;
+}
+.en-head {
+  position: relative;
+  padding: 3px 3px 0;
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 3px;
+  justify-items: center;
+}
+.en-head .mp-face {
+  width: 100%;
+  min-width: 0;
+  grid-template: 100% / 100%;
+  max-width: 44px;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 7px;
+  font-size: 17px;
+}
+.en-head .mp-face > svg {
+  width: min(1em, 86%);
+  height: auto;
+}
+.en-check {
+  color: #fff;
+  font-size: 15px;
+  padding-top: 5px;
+}
+.en-beats {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 5px 4px 0;
+}
+.en-beats i {
+  width: 100%;
+  height: 7px;
+  display: grid;
+  place-items: center;
+  opacity: calc(1 - var(--i) * 0.043);
+}
+.en-beats u {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--p) 78%, transparent);
+}
+.en-beats .say {
+  background: var(--p);
+}
+.en-beats .no {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+.en-beats i:hover u {
+  background: var(--text);
+}
+.en-tube.ask .en-fill {
+  background: var(--solid);
+}
+.en-tube.ask .en-beats u {
+  background: color-mix(in oklab, var(--on-solid) 55%, transparent);
+}
+.en-tube.hot {
+  box-shadow: 0 0 0 1.5px var(--text);
+}
+.en.picked :is(.en-tube, .en-row):not(.me) {
+  opacity: 0.28;
+}
+.en-list {
+  flex: 0 1 auto;
+  max-height: 46%;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 10px 6px 6px;
+}
+.en-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+.en-row:is(:hover, .hot, .lit) {
+  background: var(--fill);
+}
+.en-row span {
+  flex: 1 1 auto;
+}
+.en-row em {
+  flex: 0 1 auto;
+  max-width: 52%;
+  font-size: 12px;
+  color: var(--dim);
+}
+.en-row.done span {
+  color: var(--dim);
+}
+.en-row.wrong em {
+  color: var(--bad);
+}
+.en-row.ask em {
+  color: var(--text);
+  font-weight: 500;
+}
+.en.large .en-main {
+  flex-direction: row;
+}
+.en.large .en-chart {
+  flex: 1 1 0;
+  margin-bottom: 8px;
+}
+.en.large .en-list {
+  flex: 0 0 min(380px, 38%);
+  max-height: none;
+  padding-top: 0;
+}
+
+/* A track: whoever works together hangs on one line over their heads. */
+.fl-track path {
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+.fl-track path.one {
+  stroke: var(--p, var(--c));
+}
+.fl-track {
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* The helpers somebody has at work. */
+.fl-subs {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.fl-subs i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2.5px;
+  background: var(--p, var(--c));
+}
+.fl-subs em {
+  font: 500 10px / 10px var(--font);
+  color: var(--dim);
+}
+.fl-seat.slim .fl-subs {
+  left: 50%;
+  top: 100%;
+  translate: -50% -50%;
+  flex-direction: row;
+  gap: 2px;
+}
+.fl-seat.slim .fl-subs i {
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.fl-seat.slim .fl-subs em {
+  display: none;
+}
+/* One room in a narrow panel: a row for each of them. */
+.fl-seat.inrow {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  margin-left: -17px;
+}
+.fl-says {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  padding-right: 58px;
+}
+.fl-says b {
+  font-weight: 500;
+  line-height: 18px;
+}
+.fl-says small {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dim);
+}
+.fl-who {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.fl-who b {
+  flex: 0 1 auto;
+}
+.fl-who em {
+  flex: 0 1000 auto;
+  min-width: 0;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--faint);
+}
+.fl-says small + small {
+  margin-top: 2px;
+}
+.fl-seat.inrow .fl-face {
+  flex: none;
+  width: 34px;
+}
+.fl-seat.inrow .fl-subs {
+  position: static;
+  translate: none;
+  flex-direction: row;
+  justify-content: center;
+  margin-top: 5px;
+}
+.fl-light.inrow,
+[data-theme="light"] .fl-light.inrow {
+  bottom: auto;
+  background: radial-gradient(210px 50% at 52px 50%, color-mix(in oklab, var(--p) 17%, transparent), transparent);
+}
+.fl-rods.inrow {
+  justify-content: flex-end;
+}
+/* What happened at the moment you look at, in full. */
+.mp-tale {
+  flex: none;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  height: 112px;
+  margin: 8px 14px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fill);
+  text-align: left;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mp-tale[hidden],
+.mp.closer:not(.wide) .mp-tale {
+  display: none;
+}
+.mp-tale:not(:disabled):hover {
+  background: var(--fill-2, var(--fill));
+}
+.mp-tale b {
+  font-weight: 600;
+}
+.mp-tale small {
+  display: inline;
+  margin-left: 7px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.mp-tale .words {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* Played back: everything glides from one moment to the next. */
+.reel .mp-at {
+  transition: transform 1.3s cubic-bezier(0.4, 0, 0.3, 1);
+}
+.reel .fl-room {
+  transition:
+    transform 0.95s cubic-bezier(0.5, 0, 0.15, 1),
+    width 0.95s cubic-bezier(0.5, 0, 0.15, 1),
+    height 0.95s cubic-bezier(0.5, 0, 0.15, 1),
+    opacity 0.5s ease;
+}
+.reel .fl-seat {
+  transition:
+    transform 0.95s cubic-bezier(0.5, 0, 0.15, 1),
+    opacity 0.5s ease;
+}
+.reel .fl-light,
+.reel .fl-rods {
+  transition: opacity 0.9s ease;
+}
+.reel .fl-tie {
+  animation: reel-in 0.6s ease 0.4s backwards;
+}
+@starting-style {
+  .reel .fl-room,
+  .reel .fl-seat {
+    opacity: 0;
+  }
+}
+.reel .bye {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes reel-in {
+  from {
+    opacity: 0;
+  }
+}

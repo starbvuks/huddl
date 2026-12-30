@@ -1,0 +1,63 @@
+# Tries Huddl on a real Windows computer. Started by hand: gh workflow run windows.yml --ref BRANCH
+name: Windows
+on:
+  workflow_dispatch:
+    inputs:
+      only: { description: 'Only these test files, and no installer', default: '' }
+      part: { description: 'Only this part of the installer: app, tools, codex or update', default: '' }
+permissions: { contents: read }
+jobs:
+  # Twice: as Git stores lines on Windows by default, and as it does elsewhere.
+  tests:
+    if: ${{ !inputs.part }}
+    strategy: { fail-fast: false, matrix: { crlf: ["false", "true"] } }
+    runs-on: windows-latest
+    timeout-minutes: 15
+    # The runner's own temp folder has a shortened name, which people's computers rarely have.
+    env: { TEMP: 'D:\tmp', TMP: 'D:\tmp' }
+    steps:
+      - run: New-Item -ItemType Directory -Force D:\tmp
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: git config --global core.autocrlf ${{ matrix.crlf }} && node --test --test-force-exit --test-timeout=90000 --test-reporter=spec ${{ inputs.only }}
+        shell: bash
+  # The installer itself, the same file people are given. It is kept as a release called "try", not in Git.
+  installer:
+    if: ${{ !inputs.only && inputs.part != 'update' }}
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(inputs.part && format('[\"{0}\"]', inputs.part) || '[\"app\",\"tools\",\"codex\"]') }}" } }
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm install --no-save --prefix windows playwright-core@1 --ignore-scripts
+      - run: gh release download try --pattern "Huddl-Setup-$(node -p "require('./windows/package.json').version").exe" --dir setup
+        shell: bash
+      - run: node windows/check.mjs "$(ls setup/*.exe)" ${{ matrix.part }}
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "check-${{ matrix.part }}", path: check, retention-days: 7 }
+  # From one version to the next with the button, also to versions that are broken on purpose. Nothing here is ever given to anybody.
+  update:
+    if: ${{ !inputs.only && (!inputs.part || inputs.part == 'update') }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm run build
+      - run: npm install --prefix windows && npm install --no-save --prefix windows playwright-core@1 --ignore-scripts
+      - run: windows/trial.sh trial
+        shell: bash
+      - run: node windows/check.mjs trial/Huddl-Setup-1.4.0.exe update trial
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: check-update, path: check, retention-days: 7 }

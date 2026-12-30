@@ -1,0 +1,172 @@
+{
+  "lead": [
+    {
+      "id": "apart",
+      "name": "Each answers before reading the others",
+      "say": "One question, several first answers written apart, then they take each other on.",
+      "source": { "file": "README.md", "quote": "and then they talk to each other" }
+    },
+    {
+      "id": "map",
+      "name": "The map",
+      "say": "Everyone in their own colour. A line is brighter the more two people said to each other.",
+      "source": { "file": "docs/FEATURES.md", "quote": "A line between two people is brighter the more they said to each other" }
+    },
+    {
+      "id": "jobs",
+      "name": "One writes, another checks",
+      "say": "One takes the lead. One piece of work is made by one and checked by one.",
+      "source": { "file": "docs/FEATURES.md", "quote": "one takes the lead" }
+    },
+    {
+      "id": "rooms",
+      "name": "Rooms for work",
+      "say": "Something big moves to a room of its own. The main chat stays free.",
+      "source": { "file": "docs/FEATURES.md", "quote": "Rooms for work" }
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "say": "A small model writes down what was decided, wanted, made and learned, each note pointing at its messages.",
+      "source": { "file": "docs/FEATURES.md", "quote": "writes down what was decided, wanted, made and learned" }
+    },
+    {
+      "id": "asked",
+      "name": "Asked once",
+      "say": "The same question from two models needs one answer.",
+      "source": { "file": "docs/FEATURES.md", "quote": "The same question from two models needs one answer" }
+    },
+    {
+      "id": "canvas",
+      "name": "The canvas",
+      "say": "Pages, pictures and drawings collect on one board, with the last six versions of each.",
+      "source": { "file": "docs/FEATURES.md", "quote": "The canvas" }
+    },
+    {
+      "id": "private",
+      "name": "Private chats",
+      "say": "Everyone in a thread also has a private chat with you. The other models never see it.",
+      "source": { "file": "docs/FEATURES.md", "quote": "private chat with you" }
+    }
+  ],
+  "stats": [
+    {
+      "id": "notes",
+      "figure": "44",
+      "against": "32",
+      "say": "On 60 questions about a long made-up project chat, notes answered 44. A running summary answered 32.",
+      "qualifier": "Made-up project, measured once. The scripts are not in the repository, so this is a rough idea and not a benchmark.",
+      "source": { "file": "docs/FEATURES.md", "quote": "On 60 questions about a long made-up project chat" }
+    },
+    {
+      "id": "chars",
+      "figure": "1,700",
+      "against": "6,800",
+      "say": "Notes used about 1,700 characters a question. The running summary used 6,800.",
+      "qualifier": "Same made-up evaluation. About a quarter of the text, derived as 1700/6800.",
+      "derived": "Derived: about 75% fewer characters, calculated as (6800 - 1700) / 6800.",
+      "source": { "file": "docs/FEATURES.md", "quote": "answered 44 with about 1,700 characters a question, where the running summary answered 32 with 6,800" }
+    },
+    {
+      "id": "warm",
+      "figure": "4,000",
+      "against": "63,000",
+      "say": "FEATURES.md estimates a new Claude room costs about 4,000 new tokens instead of 63,000.",
+      "qualifier": "Estimate for Claude's warm start, not a measurement across providers. 16 times is derived from 63000/4000.",
+      "derived": "Derived: about 16 times fewer new tokens, calculated as 63000 / 4000.",
+      "source": { "file": "docs/FEATURES.md", "quote": "about 4,000 new tokens instead of 63,000" }
+    },
+    {
+      "id": "people",
+      "figure": "16",
+      "against": "a single chat window",
+      "say": "The code allows 16 people in one room.",
+      "qualifier": "FEATURES says add up to sixteen. Print 16. Do not print 8 as the coded ceiling.",
+      "source": { "file": "public/tones.js", "quote": "MOST_PEOPLE = 16" }
+    },
+    {
+      "id": "panes",
+      "figure": "4",
+      "against": "one thread in a single chat window",
+      "say": "Up to four threads side by side, each with its own feed.",
+      "source": { "file": "public/tiles.js", "quote": "MOST = 4" }
+    },
+    {
+      "id": "helpers",
+      "figure": "3",
+      "against": "working alone",
+      "say": "Each model can send up to three helpers, five at most if you raise the setting.",
+      "source": { "file": "docs/FEATURES.md", "quote": "up to three (five at most, your setting) quick helpers" }
+    },
+    {
+      "id": "memory",
+      "figure": "300,000",
+      "against": "a fresh seat that would otherwise start blank",
+      "say": "When a model starts fresh with no summary, it gets the newest 300,000 characters word for word.",
+      "qualifier": "WHOLE = 300_000 applies only without a summary. With a summary, src/prompt.mjs keeps at least 110,000 characters, or everything since the summary if that is longer.",
+      "source": { "file": "docs/FEATURES.md", "quote": "the newest 300,000 characters word for word" }
+    },
+    {
+      "id": "backups",
+      "figure": "14",
+      "against": "no daily copies",
+      "say": "Daily copies of the last 14 days. Attachments are kept separately.",
+      "source": { "file": "src/store.mjs", "quote": "KEEP_BACKUPS = 14" }
+    }
+  ],
+  "missing": [
+    {
+      "id": "canvas",
+      "name": "The canvas",
+      "source": { "file": "docs/FEATURES.md", "quote": "The canvas" }
+    },
+    {
+      "id": "private",
+      "name": "Private chats",
+      "source": { "file": "docs/FEATURES.md", "quote": "private chat with you" }
+    },
+    {
+      "id": "helpers",
+      "name": "Helpers",
+      "source": { "file": "docs/FEATURES.md", "quote": "Helpers" }
+    },
+    {
+      "id": "jobs",
+      "name": "The board",
+      "source": { "file": "docs/FEATURES.md", "quote": "one takes the lead" }
+    },
+    {
+      "id": "rooms",
+      "name": "Rooms for work",
+      "source": { "file": "docs/FEATURES.md", "quote": "Rooms for work" }
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "source": { "file": "docs/FEATURES.md", "quote": "writes down what was decided, wanted, made and learned" }
+    },
+    {
+      "id": "map",
+      "name": "The map",
+      "source": { "file": "docs/FEATURES.md", "quote": "A line between two people is brighter the more they said to each other" }
+    },
+    {
+      "id": "who",
+      "name": "Who does what",
+      "source": { "file": "docs/FEATURES.md", "quote": "Who does what" }
+    }
+  ],
+  "basic": [
+    { "id": "themes", "name": "Ten themes" },
+    { "id": "catch", "name": "Catch me up" },
+    { "id": "search", "name": "Search" },
+    { "id": "numbers", "name": "Numbered messages" },
+    { "id": "ways", "name": "Ways to talk" }
+  ],
+  "leaveOut": [
+    "No download totals, user counts or ratings: no source.",
+    "No fully local or nothing-leaves-the-Mac claim: messages go to the providers you signed in to.",
+    "No best, fastest or more-accurate claim: the two comparisons cannot support those.",
+    "Do not sell eight models as the coded limit: the code allows 16."
+  ]
+}

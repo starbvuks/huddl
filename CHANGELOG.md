@@ -1,0 +1,95 @@
+# Changelog
+
+What changed for the people who use Huddl, newest first. The form is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). It was written afterwards from the Git history, which has one tag so far (`v0.4.0`), so everything before it is under that version. The version in `package.json` still says 0.2.0 and the Windows app counts on its own (1.2.0).
+
+## [Unreleased]
+
+## [1.4.1] - 2026-12-30
+
+The first version that anybody can download. Huddl is open source from here on, under the Apache License 2.0.
+
+### Added
+- Somebody whose plan has nothing left goes on ice by themselves, with the reason and the time next to their name, and comes back when there is usage again. Try again now is there for when you bought more.
+
+### Changed
+- What you ask for goes before what the models came up with themselves.
+- When you say something again, because what was made did not settle it, it becomes one piece of work with all your words, goes first, and is held against them sentence by sentence before it counts as done.
+- Being let down by how something looks or how slowly it comes along is understood as work, also when you do not say what to do.
+- What is judged by eye is looked at while it is made and handed in with a picture, instead of with a test. Nothing is installed in your project for a proof.
+- Models plan further ahead, start on what is only being tried, and lend a part to whoever is free, so fewer of them wait.
+
+### Fixed
+- Two OpenCode models in one folder no longer answer in each other's name or lose their tools.
+- A check that says nothing was changed is not kept for later work, and an old check can be taken away.
+- Pictures in a message stay for good, instead of leaving empty frames once the page had changed often enough.
+- Before and after stand next to each other, and the other pictures share one row of the same height, with plain names.
+- An answer that a model hands in twice is shown once.
+
+## [1.4.0] - 2026-12-29
+
+### Added
+- While they work, a card at the end of the chat says who is at what, what is done so far, what Huddl is trying and for how long.
+- The Preview tab shows a simulator or a phone live: use it, comment on it, read its log. Models can open and use an app on one.
+- Files begins with the project: where the code is, its branch and repository, every copy somebody works in, and everything that runs from it, with its address.
+- Huddl for Windows updates itself. A new version is downloaded in the background, a button in the sidebar says what is new, and one click puts it in. Threads and settings are copied first, and a version that does not start is undone.
+- Usage, in Settings: tokens, cost, turns and time over any period, by provider, model, person, thread, project and purpose, with the biggest turns, the last hour and where each plan is heading. Also for one thread with all its rooms. Counting begins with this version.
+- Huddl runs on Linux from source. The README says what is missing there.
+- Tests, types and lint on macOS, Windows and Linux for every change.
+- Documents for contributors: how it is built, how to take part, how to report a security problem.
+- The chat says who moved to which room, with their faces and the way there.
+- Models can put each other on ice and bring each other back when the user asks for it.
+- The map shows the helpers somebody has at work.
+- Whoever changes something you can see shows it: the message carries a picture of the screen before and after, and the line of somebody at work a small one. When there is no picture, it says why.
+- The Preview tab is a toolkit for the web: an address bar, sizes of real devices alone or side by side in step, light and dark, console, network and checks, an element you point at with its styles and its file, values to try out, and a page next to the last commit. Everything in it can be handed to the models with one press.
+- Models can look at any page that runs on this computer, at any size, without a browser or a window, and are told what went wrong in it.
+- Codex can be signed in with a code, for computers where its page cannot come back to Huddl. It happens by itself when the usual way fails or says nothing.
+
+### Changed
+
+- Documents, pictures and canvas sheets open in the middle, with the lists still beside them, instead of over the whole window. The buttons that made a panel larger are gone; the panel goes as wide as it is dragged.
+- Only the providers somebody has connected are offered. One that is installed but not signed in no longer shows its models.
+- The second model of the same maker has a name of its own, and both wear the maker's colour.
+- The code is in smaller files with one job each. What Huddl does is the same.
+- Everything is formatted and checked with Biome.
+- One quiet sign says that something is loading, in the middle of where it will be.
+- Answers of several people to one message stand side by side, also when they were already at work. A setting puts them one after another.
+- How they talk, for how long and who answers first are in one menu.
+- The code view names everyone once: people on top, files below.
+- Hints and short notes look like the menus, in every theme.
+- On the map whoever works together hangs on one line, however many they are, and one room in a narrow panel is a row for each person.
+- Going through the time on the map shows what was said in full.
+
+### Fixed
+- A finished part no longer waits for full builds of older parts, and nobody is asked again and again whether a build is through.
+
+- Slow questions, like the state of Git, no longer hold up what somebody clicks. Threads, pictures and documents open at once.
+- What is opened never appears late over something else.
+- A picture that does not arrive is asked for again, and says so when it is gone.
+- Closing one of two threads side by side no longer shows both on top of each other for a moment.
+- The map says what somebody did in plain words, once, and the name stays whole.
+- Windows that a model's tests and tools open on a Mac stay off the screen.
+- A menu starts at what is chosen, not at its first line.
+- The headings in the list of roles no longer carry the handle of a budget.
+- Steps and pins move less in wide windows too, when the system asks for less motion.
+- Keys can be stored on Windows when Huddl was started from PowerShell 7.
+- A letter outside ASCII is no longer damaged when a request arrives in two pieces.
+
+## [0.4.0] - 2026-12-29
+
+The first tagged version. It began on 2026-12-26 as "Idea Room" and has been called Huddl since 2026-12-27.
+
+### Added
+
+- **The room**: several models hear one message at once, answer for themselves and talk to each other. Question cards, reactions, a shared board, side chats and direct messages.
+- **Doing things**: models run commands, edit files and use a browser, with a say-so for each thread from Look only to YOLO. Commands that only look go ahead, file changes can be undone, Stop ends everything.
+- **Work**: one leads, jobs have one owner, rooms for bigger work, a Git worktree for each part, one living version of a project, branches and pull requests, things planned for later, putting somebody on ice.
+- **What they make**: reports, CVs and letters as Word or PDF, drawings, and a canvas that fills itself.
+- **Code**: changes, branches and a terminal, any project file in tabs, and a view of what everyone writes while they write it.
+- **Memory**: notes, a summary, search back to the first message, and what a team learned from a project.
+- **The window**: up to four threads side by side, a map of who does what, ten themes, settings with search, shortcuts that can be changed.
+- **Accounts**: sign in to each provider from Huddl, see how much of each plan is used, use providers with a key, connect apps once for all models.
+- **Sharing**: let somebody else into one thread, over Tailscale.
+- **Windows**: an app with an installer, tested on Windows on GitHub.
+
+[Unreleased]: https://github.com/starbvuks/huddl/commits/main
+[1.4.1]: https://github.com/starbvuks/huddl/releases/tag/v1.4.1

@@ -1,0 +1,122 @@
+/* What waits to be sent, and your own words on their way. */
+#queue {
+  margin: 0 14px -1px;
+  border: 1px solid var(--line-2);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--card);
+  padding: 4px;
+}
+#queue[hidden] {
+  display: none;
+}
+.queued {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 2px 0 8px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.queued:hover,
+.queued:focus-within {
+  background: var(--fill);
+  color: var(--text);
+}
+.queued .ic {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  flex: none;
+  font-size: 14px;
+}
+.queued button.grow {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 30px;
+  cursor: text;
+}
+.queued small {
+  color: var(--faint);
+  flex: none;
+}
+.queued .ib {
+  width: 26px;
+  height: 26px;
+}
+.queued textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 20px;
+  padding: 5px 0;
+}
+.msg.sending .under {
+  visibility: hidden;
+}
+.msg.sending.slow .bubble {
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+/* The panel beside it belongs to the thread that is coming, not to the one you left. */
+.coming-in #room > .pane,
+.coming-in #paneBar {
+  opacity: 0;
+}
+/* On its way: the two of the icon, in the middle of where it will be. What comes within a moment comes without it. */
+.loader {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  color: var(--dim);
+  animation: fade 0.25s 0.3s backwards;
+}
+.loader svg {
+  width: 36px;
+  overflow: hidden;
+}
+.loader path {
+  fill: currentColor;
+  animation: peek 1.1s ease-in-out infinite alternate;
+}
+.loader path:first-child {
+  opacity: 0.5;
+  animation-delay: -0.85s;
+}
+@keyframes peek {
+  from {
+    transform: translateY(4.5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loader path {
+    animation: none;
+  }
+}
+[data-motion="less"] .loader path {
+  animation: none;
+}
+#list:has(> .loader) {
+  height: 100%;
+}
+#list > .loader {
+  position: absolute;
+  inset: 0;
+}
+.act .in > .loader {
+  min-height: 72px;
+}

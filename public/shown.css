@@ -1,0 +1,149 @@
+/* How a change looks, in the message that reports it (public/shown.js): before and after, the others as small ones, and the live line. */
+.sn {
+  container-type: inline-size;
+}
+.msg:not(.me) > .sn {
+  max-width: 760px;
+  margin-top: var(--step);
+}
+.sn-why {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dim);
+}
+.sn-big {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+.sn-big.desktop:not(.two) {
+  max-width: 560px;
+}
+.sn-big:is(.phone, .tablet) {
+  width: fit-content;
+  max-width: 100%;
+}
+.sn-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+.sn-name b {
+  font-weight: 550;
+}
+.sn-name small,
+.sn-one > small {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dim);
+}
+.sn-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.sn-one {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.sn-big.phone .sn-one {
+  flex: 0 1 208px;
+  width: 208px;
+}
+.sn-big.tablet .sn-one {
+  flex: 0 1 300px;
+  width: 300px;
+}
+.sn-pic {
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--fill);
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+.phone .sn-pic {
+  border-radius: 18px;
+}
+.sn-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 0;
+}
+button:is(.sn-big, .sn-tile, .sn-live) {
+  cursor: zoom-in;
+}
+button:is(.sn-big, .sn-tile, .sn-live):hover .sn-pic {
+  box-shadow: 0 0 0 1px var(--faint);
+}
+button:is(.sn-big, .sn-tile, .sn-live):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+.sn-big.wait > .loader {
+  position: absolute;
+  inset: 0;
+}
+.sn-more {
+  --tall: 112px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.sn-tile {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  width: calc(var(--tall) / var(--r));
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.sn-tile.phone .sn-pic {
+  border-radius: 10px;
+}
+.sn-tile .sn-name {
+  display: grid;
+  font-size: 12px;
+  line-height: 16px;
+}
+.sn-live {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 8px 4px;
+  min-width: 0;
+  text-align: left;
+}
+.sn-live .sn-pic {
+  flex: none;
+  width: 112px;
+  border-radius: 7px;
+}
+.sn-live.phone .sn-pic {
+  width: 52px;
+}
+.sn-live .sn-name {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+@container (max-width: 20rem) {
+  .sn-big.desktop.two .sn-row {
+    flex-direction: column;
+  }
+  .sn-big.desktop.two .sn-one {
+    width: 100%;
+  }
+}

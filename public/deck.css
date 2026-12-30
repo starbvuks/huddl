@@ -1,0 +1,373 @@
+/* Several threads side by side: the panes, the lines between them, and what shows where a thread will land. */
+.in-pane {
+  display: none;
+}
+#deck {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  visibility: hidden;
+}
+#deck.up {
+  visibility: visible;
+}
+#deck.over {
+  z-index: 6;
+}
+#main.decked > :not(#deck, #reader, #easel) {
+  display: none !important;
+}
+#main.decked {
+  overflow: hidden;
+}
+.tiles {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.tiles > .tile {
+  position: absolute;
+  background: var(--bg);
+  overflow: hidden;
+}
+.tiles > .tile iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.tiles > .tile.back {
+  visibility: hidden;
+}
+.tiles > .tile.new {
+  animation: fade 0.16s;
+}
+.tiles > .tile.lifted {
+  opacity: 0.4;
+}
+.tilebar {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+  outline: 0;
+}
+.tilebar::before,
+.tilebar::after {
+  content: "";
+  position: absolute;
+  background: var(--line);
+}
+.tilebar::after {
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.tilebar:is(:hover, :focus-visible, .held)::after {
+  opacity: 0.8;
+}
+.tilebar.row {
+  width: 9px;
+  margin-left: -5px;
+  cursor: col-resize;
+}
+.tilebar.row::before,
+.tilebar.row::after {
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+.tilebar.col {
+  height: 9px;
+  margin-top: -5px;
+  cursor: row-resize;
+}
+.tilebar.col::before,
+.tilebar.col::after {
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+.tilebar:focus-visible::after {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.tiling-row,
+.tiling-row * {
+  cursor: col-resize !important;
+}
+.tiling-col,
+.tiling-col * {
+  cursor: row-resize !important;
+}
+/* one at a time: the others are a click away */
+.tilestrip {
+  gap: 4px;
+  padding: 0 10px;
+}
+.tiletabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+}
+.tiletab {
+  display: flex;
+  align-items: center;
+  flex: 0 1 220px;
+  min-width: 38px;
+  height: 30px;
+  padding-right: 3px;
+  border-radius: 8px;
+  color: var(--dim);
+  transition:
+    background 0.1s,
+    color 0.1s;
+}
+.tiletab:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.tiletab.on {
+  background: var(--fill-2);
+  color: var(--text);
+  font-weight: 500;
+}
+.tiletab > [role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding-left: 9px;
+  border-radius: 8px;
+}
+.tiletab .state {
+  font-size: 15px;
+}
+.tiletab .ib {
+  opacity: 0;
+  width: 22px;
+  height: 22px;
+}
+.tiletab:hover .ib,
+.tiletab .ib:focus-visible,
+.tiletab.on .ib {
+  opacity: 1;
+}
+.pc .noroom .tilestrip {
+  padding-right: calc(var(--controls) + 8px);
+}
+@media (max-width: 600px) {
+  .tiletab:not(.on) {
+    flex: 0 0 38px;
+    padding: 0;
+  }
+  .tiletab:not(.on) :is(.cut, .ib) {
+    display: none;
+  }
+  .tiletab:not(.on) > [role="tab"] {
+    justify-content: center;
+    padding: 0;
+  }
+  .tiletab.on {
+    flex: 1 1 0;
+  }
+}
+/* the note sits under the top of the window, where no composer is */
+#deck > #note {
+  bottom: auto;
+  top: calc(var(--head) + 10px);
+  z-index: 8;
+}
+/* where it lands */
+#landing {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent);
+  transition:
+    left 0.16s var(--out),
+    top 0.16s var(--out),
+    width 0.16s var(--out),
+    height 0.16s var(--out),
+    opacity 0.15s;
+  animation: fade 0.12s;
+}
+#landing.out {
+  opacity: 0;
+}
+#landing span {
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--pop);
+  box-shadow: var(--float);
+  font-weight: 500;
+}
+.tileghost {
+  left: 0;
+  width: 230px;
+}
+.tileghost .row {
+  gap: 9px;
+}
+.lifting,
+.lifting * {
+  cursor: grabbing !important;
+}
+.moving iframe {
+  pointer-events: none;
+}
+.ghost.no {
+  opacity: 0.55;
+}
+#tileAt {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+/* threads that are open in another pane */
+.thread.beside {
+  background: var(--fill);
+}
+.thread.beside .state svg {
+  opacity: 1;
+}
+
+/* inside a pane */
+.inpane :is(#side, #veil, #room, #panelBtn) {
+  display: none !important;
+}
+.inpane :is(.when-hidden, .lights) {
+  display: none !important;
+}
+.inpane .in-pane {
+  display: flex;
+}
+.inpane #main {
+  min-width: 0;
+}
+.inpane.corner .when-hidden {
+  display: flex !important;
+}
+.inpane.corner.app:not(.full) .lights {
+  display: block !important;
+}
+.inpane.end #panelBtn {
+  display: inline-grid !important;
+}
+.inpane.low {
+  --head: 44px;
+}
+.inpane .direct h1 + [data-do="threadMenu"] {
+  display: inline-grid !important;
+}
+.inpane #shell {
+  max-height: 42vh;
+}
+.inpane header.top {
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: no-drag;
+  transition: color 0.12s;
+}
+.pc.inpane header.top {
+  padding-right: calc(var(--controls) + 8px);
+  -webkit-app-region: no-drag;
+}
+.inpane #title button:not(.up) {
+  max-width: none;
+}
+.inpane #text::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inpane #title {
+  flex: 0 1 auto;
+}
+/* The one you are in has its name in full strength and its tools out. The others wait. */
+.inpane header.top::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.inpane.focused:not(.lone) header.top::after {
+  opacity: 0.85;
+}
+.inpane.lone .in-pane {
+  display: none;
+}
+.inpane:not(.focused) #title {
+  color: var(--dim);
+}
+.inpane:not(.focused) header.top .ib:not(#panelBtn, .when-hidden *) {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.inpane:not(.focused) header.top:is(:hover, :focus-within) .ib:not(#panelBtn, .when-hidden *),
+.inpane:not(.focused) .ib.onAir {
+  opacity: 1;
+}
+.inpane:not(.focused) #box {
+  box-shadow: none;
+  border-color: var(--line);
+}
+@media (max-width: 620px) {
+  .inpane :is(#reportsBtn, #sideBtn) {
+    display: none;
+  }
+}
+@media (max-width: 430px) {
+  .inpane :is(#shellBtn, #liveBtn) {
+    display: none;
+  }
+  .inpane #title .purpose,
+  .inpane #title .up .cut {
+    display: none;
+  }
+  .inpane #title .up {
+    max-width: none;
+  }
+}
+@media (max-height: 460px) {
+  .inpane #feed {
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+  .inpane #chips {
+    min-height: 10px;
+    padding: 5px 0;
+  }
+  .inpane #chips:not(:has(.spin)) > :not(.end) {
+    display: none;
+  }
+  .inpane .dock {
+    padding-bottom: 10px;
+  }
+  .inpane .hello {
+    padding-top: 6vh;
+  }
+  .inpane .hello .crowd {
+    margin-bottom: 10px;
+  }
+}

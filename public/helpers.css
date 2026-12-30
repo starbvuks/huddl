@@ -1,0 +1,114 @@
+/* Helpers under the person they work for. */
+.list > .helpers {
+  border-top: 0;
+  box-shadow: none;
+}
+.helpers {
+  display: grid;
+  gap: 1px;
+  margin: -4px 8px 8px 25px;
+  padding-left: 13px;
+  border-left: 1.5px solid var(--line-2);
+}
+.helpers button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+.helpers button:hover {
+  background: var(--fill);
+}
+.helpers .grow {
+  display: grid;
+  min-width: 0;
+}
+.helpers b {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.helpers small,
+.helpers time {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+.helpers time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.hm {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  font-size: 14px;
+  color: var(--dim);
+}
+#pop.helper {
+  width: min(400px, calc(100vw - 32px));
+  padding: 14px;
+}
+.hhead {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  margin-bottom: 4px;
+  line-height: 1.4;
+}
+.hhead .hm {
+  height: 1.4em;
+}
+.hcap {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--dim);
+}
+#pop .hcap {
+  margin-left: 25px;
+}
+.hw,
+.hsaid {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.hw {
+  color: var(--dim);
+  max-height: 7.8em;
+  overflow: auto;
+}
+.hsaid {
+  max-height: 46vh;
+  overflow: auto;
+}
+.hlog {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+  font: 12px / 1.5 var(--mono);
+  color: var(--dim);
+}
+.hlog li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hlog li:last-child {
+  color: var(--text);
+}
+.hgo {
+  display: flex;
+  gap: 6px;
+}
+.hgo .field {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+}

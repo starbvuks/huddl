@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+# Made up for tests, and the public half of the key that signs releases.
+[allowlist]
+paths = ['''test/desk\.test\.mjs''', '''test/wisdom\.test\.mjs''', '''windows/update\.json''', '''public/vendor/''']

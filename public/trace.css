@@ -1,0 +1,474 @@
+/* The way to a result: a quiet line that opens, and the last steps while someone is at it. */
+.trace {
+  font-size: 13px;
+  min-width: 0;
+}
+.trace.loose {
+  display: flex;
+  gap: 8px;
+}
+.trace.loose > .who {
+  width: 20px;
+  flex: none;
+  justify-content: center;
+  font-size: 13px;
+  margin-top: 6px;
+  opacity: 0.85;
+}
+.trace > .grow {
+  min-width: 0;
+}
+.tr-head:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.tr-head b {
+  font-weight: 550;
+  color: var(--text);
+  white-space: nowrap;
+}
+.tr-head > svg {
+  font-size: 11px;
+  color: var(--faint);
+  transition: transform 0.14s var(--out);
+}
+.tr-head[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.tr-head i {
+  font-style: normal;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tr-head .job {
+  color: var(--faint);
+  flex-shrink: 4;
+}
+.tr-head .job::before {
+  content: "· ";
+}
+.tr-steps > .cap {
+  padding: 4px 8px 5px;
+  font-variant-numeric: tabular-nums;
+}
+.tr-wait {
+  padding: 5px 8px;
+  color: var(--faint);
+}
+.tr-more {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.tr-more:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.trace .act summary,
+.tr-live .act summary {
+  min-height: 27px;
+  padding: 0 8px;
+  gap: 8px;
+  border-radius: 7px;
+  color: var(--dim);
+}
+.trace .act b,
+.tr-live .act b {
+  font-weight: 500;
+  color: var(--text);
+}
+.trace .act code,
+.tr-live .act code {
+  color: var(--text);
+}
+.trace .act .ic,
+.tr-live .act .ic {
+  font-size: 13px;
+}
+.trace .act em {
+  font: 11.5px var(--mono);
+  color: var(--faint);
+  margin-left: 4px;
+}
+.trace .act .chev,
+.tr-live .act .chev {
+  opacity: 0;
+  transition:
+    opacity 0.1s,
+    transform 0.14s var(--out);
+}
+.trace .act summary:is(:hover, :focus-visible) .chev,
+.tr-live .act summary:is(:hover, :focus-visible) .chev,
+.act[open] > summary .chev {
+  opacity: 1 !important;
+}
+.trace .act .in,
+.tr-live .act .in {
+  padding: 2px 8px 10px 29px;
+}
+.act.many > .in {
+  padding-bottom: 4px !important;
+  gap: 0;
+}
+.tr-live .act {
+  position: relative;
+}
+.tr-live .act.tr-now summary .cut {
+  animation: breathe 1.5s ease-in-out infinite;
+}
+.tr-live .act.new {
+  animation: rise 0.18s var(--out) backwards;
+}
+.tr-all .tr-steps {
+  margin: 4px 0 6px;
+}
+
+/* A message laid out: what is there now, how to see it, and what to know. */
+.body > .part.prose > * + *,
+.body blockquote > * + * {
+  margin-top: 0.65em;
+}
+.part.prose ol {
+  padding-left: 1.55em;
+}
+.part.prose :is(ul, ol) :is(ul, ol) {
+  margin-top: 0.25em;
+}
+.part.prose li::marker {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.part.prose .tick {
+  list-style: none;
+  position: relative;
+}
+.part.prose .tick > svg {
+  position: absolute;
+  left: -1.35em;
+  top: 0.28em;
+  color: var(--faint);
+}
+.part.prose .tick.on > svg {
+  color: #34a853;
+}
+.part.prose h4 {
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+}
+.part.prose h4.h1 {
+  font-size: 1.18em;
+}
+.part.prose h4.h2 {
+  font-size: 1.08em;
+}
+.part.prose > * + h4 {
+  margin-top: 1.15em;
+}
+.part.prose > h4 + * {
+  margin-top: 0.35em;
+}
+.part.prose hr {
+  margin: 1.1em 0;
+}
+.part.prose blockquote {
+  border-left: 2px solid var(--line-2);
+  padding-left: 12px;
+  color: var(--dim);
+}
+.part.prose .wide {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  max-height: 460px;
+}
+.part.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.93em;
+  line-height: 1.45;
+}
+.part.prose :is(th, td) {
+  padding: 7px 12px;
+  text-align: left;
+  vertical-align: top;
+  min-width: 72px;
+  overflow-wrap: break-word;
+}
+.part.prose th {
+  font-weight: 550;
+  color: var(--dim);
+  font-size: 0.93em;
+  background: var(--fill);
+  white-space: nowrap;
+}
+.part.prose tr + tr td,
+.part.prose tbody td {
+  border-top: 1px solid var(--line);
+}
+.part.prose :is(th, td).right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.part.prose :is(th, td).center {
+  text-align: center;
+}
+.gos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.gos .go {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  transition:
+    background 0.1s,
+    transform 0.1s;
+}
+.gos .go:hover {
+  background: var(--fill);
+  text-decoration: none;
+}
+.gos .go:active {
+  transform: scale(0.985);
+}
+.gos .go > svg {
+  font-size: 15px;
+  color: var(--dim);
+}
+.gos .go > svg:last-child:not(:first-child) {
+  font-size: 12px;
+  color: var(--faint);
+}
+.gos .go b {
+  font-weight: 550;
+  line-height: 1.4;
+}
+.gos .go small {
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 1.4;
+  flex-shrink: 3;
+}
+.gos .go.here {
+  background: var(--solid);
+  border-color: transparent;
+  color: var(--on-solid);
+}
+.gos .go.here:hover {
+  background: var(--solid);
+  opacity: 0.9;
+}
+.gos .go.here :is(svg, small) {
+  color: inherit;
+  opacity: 0.7;
+}
+.picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--fill);
+  cursor: zoom-in;
+}
+.picture .ph {
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  color: var(--faint);
+}
+
+/* What is pinned. */
+#pins {
+  flex: none;
+  position: relative;
+  z-index: 6;
+  border-bottom: 1px solid var(--line);
+  padding: 0 24px;
+}
+.pn-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  max-width: var(--wide, 760px);
+  margin: 0 auto;
+}
+.pn-sign {
+  font-size: 13px;
+  color: var(--faint);
+  margin-right: 3px;
+}
+.pn-row {
+  display: flex;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.pn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  min-width: 0;
+  max-width: 320px;
+  flex: 0 1 auto;
+  font-size: 12.5px;
+  transition: background 0.1s;
+}
+.sizing > .pn {
+  flex: none;
+  min-width: 0 !important;
+}
+.pn:hover {
+  background: var(--fill-2);
+}
+.pn svg {
+  font-size: 13px;
+  color: var(--dim);
+}
+.pn small {
+  color: var(--faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex: none;
+}
+.pn.new {
+  animation: rise 0.22s var(--out) backwards;
+}
+.pn-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.pn-all:hover,
+.pn-all[aria-expanded="true"] {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.pn-all svg {
+  font-size: 12px;
+  transition: transform 0.16s var(--out);
+}
+.pn-all[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.pn-list {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  top: calc(100% + 5px);
+  width: min(calc(var(--wide, 760px) + 16px), calc(100% - 24px));
+  max-height: min(60vh, 460px);
+  padding: 5px;
+  border-radius: 14px;
+  background: var(--pop);
+  box-shadow: var(--float);
+  animation: fade 0.13s;
+}
+.pn-item {
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+}
+.pn-item:hover,
+.pn-item:focus-within {
+  background: var(--fill);
+}
+.pn-go {
+  display: flex;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 9px;
+}
+.pn-icon {
+  font-size: 15px;
+  color: var(--dim);
+  margin-top: 2px;
+}
+.pn-go b {
+  display: block;
+  font-weight: 550;
+}
+.pn-why {
+  display: block;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.pn-go small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--faint);
+  font-size: 12px;
+  margin-top: 1px;
+}
+.pn-go small i {
+  font-style: normal;
+}
+.pn-do {
+  display: flex;
+  gap: 1px;
+  padding-right: 7px;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.pn-item:hover .pn-do,
+.pn-item:focus-within .pn-do,
+.pn-do:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .pn-do {
+    opacity: 1;
+  }
+}
+@media (max-width: 620px) {
+  #pins {
+    padding: 0 12px;
+  }
+  .pn {
+    max-width: 200px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pn.new,
+  .pn-list {
+    animation: none;
+  }
+  .tr-live .act.tr-now summary .cut {
+    animation: none;
+  }
+  .tr-head > svg,
+  .pn-all svg {
+    transition: none;
+  }
+}

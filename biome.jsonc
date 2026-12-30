@@ -1,0 +1,59 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "src/**",
+      "public/**",
+      "test/**",
+      "visual/**",
+      "bench/**",
+      "windows/**",
+      "server.mjs",
+      "package.json",
+      "biome.jsonc",
+      "tsconfig.json",
+      "!**/vendor",
+      "!**/.tmp-*",
+      "!site"
+    ]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "javascript": { "formatter": { "quoteStyle": "single", "arrowParentheses": "asNeeded" } },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        // There is no build step and no type check of the page: a forgotten import would only show in the browser.
+        "noUndeclaredVariables": "error"
+      },
+      "style": {
+        // The style files are ordered by part of the page, not by weight of the selector. Sorting them by weight would
+        // tear each part apart and, wherever two rules weigh the same, change which one wins.
+        "noDescendingSpecificity": "off"
+      },
+      "complexity": {
+        // Kept for what has to win over everything: hidden, dragging, less motion, and the styles CodeMirror and xterm
+        // put on the page themselves.
+        "noImportantStyles": "off"
+      },
+      "suspicious": {
+        // Names, file names and terminal output are cleaned of control characters on purpose.
+        "noControlCharactersInRegex": "off",
+        // Three uses are wanted, always in their own parentheses: `(lists[key] ??= []).push(x)`,
+        // `if ((m = line.match(RX)))` and `return (this.ready ??= this.start())`. The rule has no option for them.
+        "noAssignInExpressions": "off"
+      }
+    }
+  },
+  "overrides": [
+    {
+      // The types are being written down step by step. `any` marks what nobody has described yet; the interfaces there are
+      // checked against the core all the same.
+      "includes": ["src/types.d.ts"],
+      "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } }
+    }
+  ]
+}

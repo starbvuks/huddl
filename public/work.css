@@ -1,0 +1,1014 @@
+/* The work card, and the story between the messages. One grid: 38 px for the face, then the words, the time at the right edge. */
+.wk {
+  container-type: inline-size;
+  max-width: calc(var(--read) + 38px);
+  margin: 10px 0 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 20px;
+}
+.wk-head {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+.wk-sum {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px 0 14px;
+}
+.wk-sum:disabled {
+  opacity: 1;
+}
+.wk-sum b {
+  font-weight: 550;
+}
+.wk-sum small {
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wk-sign:empty {
+  display: none;
+}
+.wk-sign {
+  font-size: 15px;
+  color: var(--plus);
+}
+.wk-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.wk :is(ins, del),
+.tl :is(ins, del) {
+  text-decoration: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wk ins,
+.tl ins {
+  color: var(--plus);
+}
+.wk del,
+.tl del {
+  color: var(--minus);
+}
+.wk .chev {
+  font-size: 11px;
+  color: var(--faint);
+  display: grid;
+  transition: transform 0.14s var(--out);
+}
+.wk [aria-expanded="true"] > .chev {
+  transform: rotate(90deg);
+}
+.wk-sum:disabled > .chev {
+  display: none;
+}
+.wk-sum:not(:disabled):hover,
+.wk-old:hover {
+  background: var(--fill);
+}
+.wk-crowd {
+  display: inline-flex;
+  padding-left: 5px;
+}
+.wk-crowd .face {
+  margin-left: -5px;
+  box-shadow: 0 0 0 1.5px var(--card);
+  background: color-mix(in srgb, var(--c) 14%, var(--card));
+}
+.wk-door {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-right: 6px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--dim);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.wk-door:hover {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.wk-door svg {
+  font-size: 14px;
+}
+.wk-bar {
+  height: 1px;
+  background: var(--line);
+}
+.wk-bar > i {
+  display: block;
+  height: 1px;
+  background: var(--accent);
+  transition: width 0.3s var(--out);
+}
+.wk-old {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 14px;
+  color: var(--dim);
+}
+.wk-old > svg {
+  width: 20px;
+  font-size: 13px;
+  color: var(--plus);
+}
+.wk-row + .wk-row,
+.wk-old:not([hidden]) + .wk-rows,
+.wk-in:not([hidden], :empty) ~ :is(.wk-rows, .wk-old):not([hidden]) {
+  border-top: 1px solid var(--line);
+}
+.wk.over.open > .wk-head {
+  border-bottom: 1px solid var(--line);
+}
+.wk-go {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 0 10px;
+  width: 100%;
+  padding: 9px 14px 10px;
+  transition: background 0.1s;
+}
+.wk-go:disabled {
+  opacity: 1;
+}
+.wk-go:not(:disabled):hover {
+  background: var(--fill);
+}
+.wk-face > svg {
+  font-size: 14px;
+  color: var(--faint);
+  margin: 3px;
+}
+.wk-what {
+  min-width: 0;
+  display: grid;
+}
+.wk-t {
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.wk-t b {
+  font-weight: 550;
+  margin-right: 6px;
+}
+.wk-now {
+  color: var(--dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-did {
+  display: flex;
+  gap: 7px;
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.wk-did > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wk-did[hidden] {
+  display: none;
+}
+.wk-why {
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.wk-far {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 20px;
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wk-far > i {
+  display: grid;
+}
+.wk-far > i:empty {
+  display: none;
+}
+.wk-row.next .wk-face .face,
+.wk-row.paused .wk-face .face {
+  opacity: 0.5;
+}
+.wk-row:is(.next, .paused) .wk-t {
+  color: var(--dim);
+}
+.wk-row.you .wk-now {
+  color: var(--text);
+  font-weight: 500;
+}
+.wk-row.next .wk-go {
+  padding-block: 8px;
+}
+.wk-row.next .wk-what {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.wk-row.next .wk-now {
+  flex: none;
+  max-width: 50%;
+  color: var(--faint);
+  font-size: 12px;
+}
+.wk-row.next .wk-why {
+  display: none;
+}
+.wk-row.next .wk-far {
+  display: none;
+}
+.wk-row.next .wk-go {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+.wk-later {
+  display: block;
+  width: 100%;
+  height: 34px;
+  padding: 0 14px 0 44px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  color: var(--faint);
+  font-size: 12px;
+}
+.wk-later[hidden] {
+  display: none;
+}
+.wk-later:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.wk-row.done .wk-go {
+  padding: 7px 14px 7px;
+}
+.wk-row.done .wk-face > svg {
+  color: var(--plus);
+  font-size: 13px;
+}
+.wk-row.done .wk-what {
+  display: flex;
+  gap: 8px;
+}
+.wk-row.done .wk-t {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+}
+.wk-row.done .wk-now {
+  color: var(--faint);
+  flex: 1 1 40%;
+}
+.wk-row.new {
+  animation: fade 0.2s;
+}
+.ring {
+  width: 14px;
+  height: 14px;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke: var(--line-2);
+  stroke-width: 2;
+}
+.ring circle + circle {
+  stroke: var(--dim);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s var(--out);
+}
+.ring.over circle + circle {
+  stroke: #d9a441;
+}
+.wk-more {
+  padding: 0 14px 12px 44px;
+  color: var(--dim);
+}
+.wk-more h4 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--faint);
+  margin: 8px 0 0;
+}
+.wk-more p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.wk-steps {
+  margin: 8px 0 0 -4px;
+  display: grid;
+  gap: 2px;
+}
+.wk-does {
+  margin-top: 8px;
+}
+
+/* The story: a face, a sentence, and what there is to see. */
+.tl {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dim);
+}
+.tl > .who {
+  width: 28px;
+  flex: none;
+  justify-content: center;
+  font-size: 14px;
+  padding-top: 7px;
+  height: 21px;
+}
+.tl-in {
+  flex: 1;
+  min-width: 0;
+  max-width: var(--read);
+}
+.tl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.tl-line {
+  padding: 4px 8px;
+  margin-left: -8px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  transition:
+    background 0.1s,
+    color 0.1s;
+}
+.tl-line:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.tl-line b {
+  font-weight: 500;
+  color: var(--text);
+}
+.tl-line em {
+  font-style: normal;
+  color: var(--faint);
+  margin-left: 4px;
+}
+.tl-line > svg {
+  display: inline-block;
+  font-size: 11px;
+  vertical-align: -1px;
+  margin-left: 5px;
+  color: var(--faint);
+  opacity: 0;
+  transition:
+    opacity 0.1s,
+    transform 0.14s var(--out);
+}
+.tl-line:is(:hover, :focus-visible, [aria-expanded="true"]) > svg {
+  opacity: 1;
+}
+.tl-line[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.tl-row:has(.tl-page) .tl-line > svg {
+  display: none;
+}
+.tl-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tl-pages:empty,
+.tl-pics:empty {
+  display: none;
+}
+.tl-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--fill);
+  color: var(--dim);
+  font-size: 12px;
+  text-decoration: none;
+}
+.tl-page:hover {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.tl-page svg {
+  font-size: 12px;
+}
+.tl-pics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 8px;
+}
+.tl-pic {
+  position: relative;
+  height: 72px;
+  min-width: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--fill);
+  cursor: zoom-in;
+}
+.tl-pic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.tl-pic:not(.here) {
+  width: 112px;
+}
+.tl-pic img {
+  display: block;
+  height: 72px;
+  width: auto;
+  max-width: 180px;
+  object-fit: cover;
+  object-position: top;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.tl-pic.here img {
+  opacity: 1;
+}
+.tl-pass q {
+  quotes: none;
+  color: var(--text);
+}
+.tl-pass p {
+  color: var(--faint);
+  padding-bottom: 3px;
+  margin-top: -3px;
+  overflow-wrap: anywhere;
+}
+.tl.bad .tl-line > span {
+  color: var(--text);
+}
+.tl-all {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.tl-all .tr-steps {
+  margin-top: 4px;
+}
+
+/* What came of it stands out from everything on the way there. */
+.msg.final {
+  margin-left: 0;
+  padding: 14px 18px 18px 52px;
+  border: 1px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--card);
+  max-width: calc(var(--read) + 38px);
+}
+.msg.final .head > .face {
+  left: -38px;
+}
+.final .pr-facts > header {
+  display: none;
+}
+.final .pr-facts > header + .pr-row {
+  border-top: 0;
+}
+.final .pr-facts:not(:has(> .pr-row)) {
+  display: none;
+}
+@container (max-width: 27rem) {
+  .wk-row.next .wk-what {
+    display: grid;
+    gap: 0;
+  }
+  .wk-row.next .wk-now {
+    max-width: none;
+  }
+  .wk-later {
+    padding-left: 42px;
+  }
+  .wk-go {
+    padding-inline: 12px;
+  }
+  .wk-far {
+    font-size: 11.5px;
+  }
+  .wk-row.done .wk-now {
+    display: none;
+  }
+  .wk-row.done .wk-t {
+    flex: 1;
+  }
+  .wk-more {
+    padding-left: 12px;
+  }
+  .wk-sum {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 620px) {
+  .msg.final {
+    padding: 12px 14px 14px 46px;
+  }
+  .msg.final .head > .face {
+    left: -36px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-row.new {
+    animation: none;
+  }
+  .wk-bar > i,
+  .ring circle + circle,
+  .wk .chev,
+  .tl-line > svg,
+  .tl-pic img {
+    transition: none;
+  }
+}
+
+/* The board: one column under the other in a narrow panel, side by side when there is room for four. */
+#tasks {
+  container-type: inline-size;
+}
+.lanes {
+  display: flex;
+  flex-direction: column;
+}
+.lane {
+  margin: 0 4px 14px;
+  min-width: 0;
+}
+.lane.none {
+  display: none;
+}
+.lane > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.lane > header b {
+  font-weight: 500;
+  color: var(--dim);
+}
+.lane .n {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.lane > header .ib {
+  opacity: 0.7;
+}
+.lane .morebtn {
+  margin: 6px auto 0;
+}
+.lane-none {
+  padding: 8px 6px;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+.lane-new:empty {
+  display: none;
+}
+.lane-new {
+  margin-bottom: 6px;
+}
+.lane-l {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lane-g + .lane-g {
+  margin-top: 10px;
+}
+.lane-t {
+  display: block;
+  width: 100%;
+  padding: 2px 4px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--faint);
+  text-align: left;
+}
+.lane-t:disabled {
+  opacity: 1;
+}
+.lane-t:not(:disabled):hover {
+  color: var(--text);
+}
+.wk-steps .tr-head > .job {
+  display: none;
+}
+.tk-go {
+  user-select: none;
+}
+.tk {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 13px;
+  line-height: 19px;
+  transition:
+    border-color 0.1s,
+    background 0.1s;
+}
+.tk:hover {
+  background: color-mix(in srgb, var(--text) 4%, var(--card));
+}
+.tk-go {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 11px 9px;
+  border-radius: 10px;
+  text-align: left;
+}
+.tk-t {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding-right: 14px;
+}
+.tk.open .tk-t {
+  display: block;
+}
+.tk-foot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--faint);
+}
+.tk-face {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.tk-face:empty {
+  display: none;
+}
+.tk-say {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 5px;
+  white-space: nowrap;
+}
+.tk-say > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tk-say b {
+  flex: 0 1 auto;
+  max-width: 45%;
+  font-weight: 500;
+  color: var(--dim);
+}
+.tk-say > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.tk-far {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.tk-far > i {
+  display: grid;
+}
+.tk-far > i:empty {
+  display: none;
+}
+.tk-far .ring {
+  width: 13px;
+  height: 13px;
+}
+.tk.done .tk-t {
+  font-weight: 400;
+  color: var(--dim);
+  -webkit-line-clamp: 2;
+}
+.tk.paused {
+  border-style: dashed;
+}
+.tk.you .tk-say {
+  color: var(--text);
+}
+.tk > * {
+  margin: 0;
+}
+.tk .tk-dots {
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  opacity: 0;
+  background: var(--card);
+}
+.tk:is(:hover, :focus-within, .open) .tk-dots,
+.tk-dots[aria-expanded="true"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .tk-dots {
+    opacity: 1;
+  }
+}
+.tk-in {
+  padding: 0 11px 10px;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+.tk-in h4 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--faint);
+  margin: 8px 0 0;
+}
+.tk-in h4:first-child {
+  margin-top: 0;
+}
+.tk-in p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow: auto;
+}
+.tk-link {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.tk-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.tk.edit > :is(.tk-go, .tk-dots.ib) {
+  display: none;
+}
+.lane-new .tk-form {
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--card);
+}
+.tk-form {
+  padding: 9px 11px;
+}
+.tk-form:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2));
+}
+.tk-form textarea {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  resize: none;
+  outline: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 19px;
+}
+.tk-title {
+  font-weight: 500 !important;
+}
+.tk-form .tk-words {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--dim);
+}
+.tk-form footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.tk-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  margin-left: -7px;
+  border-radius: 7px;
+  color: var(--dim);
+  font-size: 12px;
+}
+.tk-to:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.tk-to svg {
+  font-size: 12px;
+}
+.tk.new {
+  animation: fade 0.2s;
+}
+.tk.lit {
+  animation: lit 1.2s;
+}
+.tk.lifted {
+  opacity: 0.35;
+}
+.tk-ghost {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+  background: linear-gradient(var(--pop), var(--pop)), var(--bg);
+}
+.tk-ghost.small {
+  width: auto !important;
+  max-width: 220px;
+}
+.tk-ghost.small .tk-foot {
+  display: none;
+}
+.tk-ghost.small .tk-go {
+  padding: 6px 10px;
+}
+.tk-ghost.small .tk-t {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0;
+}
+.tk-ghost .tk-dots {
+  display: none;
+}
+.tk-line {
+  height: 2px;
+  margin: -4px 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.tk-drag,
+.tk-drag * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.tk-dock {
+  position: fixed;
+  z-index: 55;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line-2);
+  border-radius: 14px;
+  background: linear-gradient(var(--pop), var(--pop)), var(--bg);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.24);
+  animation: dock 0.14s var(--out);
+}
+.tk-dock small {
+  flex: 1 0 100%;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.tk-drop {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 10px 0 7px;
+  border-radius: 9px;
+  background: var(--fill);
+  font-size: 12.5px;
+}
+.tk-drop > * {
+  pointer-events: none;
+}
+.tk-drop.on {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+@keyframes dock {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+@container (max-width: 39.99rem) {
+  .lane[data-lane="doing"] {
+    order: 1;
+  }
+  .lane[data-lane="check"] {
+    order: 2;
+  }
+  .lane[data-lane="next"] {
+    order: 3;
+  }
+  .lane[data-lane="done"] {
+    order: 4;
+  }
+}
+@container (min-width: 40rem) {
+  .lanes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 6px;
+    align-items: start;
+  }
+  .lane.none {
+    display: block;
+  }
+  .tk-foot {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 3px 7px;
+  }
+  .tk-form footer {
+    flex-wrap: wrap;
+  }
+  .tk-to {
+    flex: 1 0 100%;
+    margin-right: -7px;
+  }
+  .tk-say {
+    display: contents;
+  }
+  .tk-say b {
+    max-width: none;
+    white-space: nowrap;
+  }
+  .tk-say > span {
+    grid-area: 2 / 1 / 3 / -1;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk.new,
+  .tk.lit,
+  .tk-dock {
+    animation: none;
+  }
+  .ring circle + circle {
+    transition: none;
+  }
+}

@@ -1,0 +1,89 @@
+// One computer, many hands. Whole builds and test runs take turns: three at once finish sooner than nine at once, and nothing else on the computer suffers.
+import { availableParallelism, loadavg } from 'node:os';
+const HEAVY =
+  /\b(?:vitest|jest|pytest|playwright|cypress|xcodebuild|tsc|webpack|gradlew?|mvn)\b|\bnode\s+(?:--?\S+\s+)*--test\b|\bswift\s+(?:build|test)\b|\bcargo\s+(?:build|test|check|clippy)\b|\bgo\s+(?:build|test|vet)\b|\b(?:next|vite|turbo|electron-builder)\s+build\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:-\S+\s+)*(?:test|build|typecheck|lint|check|e2e)\b|\bdocker\s+(?:compose\s+)?build\b/;
+const STAYS =
+  /&\s*(?:$|\n|disown|echo)|\bnohup\b|--watch\b|\b(?:next|vite|astro)\s+(?:dev|start|preview)\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev|start|serve|preview)\b/;
+// What compiles for minutes stands in a line of its own, so a check of two seconds never waits for it.
+const LONG =
+  /\b(?:xcodebuild|gradlew?|mvn)\b|\bswift\s+(?:build|test)\b|\bcargo\s+(?:build|test|check|clippy)\b|\bdocker\s+(?:compose\s+)?build\b/;
+// Something that is only being looked for or written down is not being run.
+const bare = c =>
+  String(c)
+    .replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2\b/g, ' ')
+    .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, ' ');
+export const heavy = command => {
+  const c = bare(command);
+  return (
+    HEAVY.test(c) &&
+    !STAYS.test(c) &&
+    !/^\s*(?:cd\s+\S+\s*(?:&&|;)\s*)?(?:rg|grep|cat|sed|ls|find|git|which|echo|man)\b[^&;|]*$/.test(c)
+  );
+};
+export const long = command => LONG.test(bare(command));
+export class Turns {
+  constructor({
+    most = Math.max(2, Math.round(availableParallelism() / 6)),
+    load = () => loadavg()[0] / availableParallelism(),
+    longMs = 15 * 60_000,
+    both = { has: new Map(), lines: [] },
+  } = {}) {
+    this.most = most;
+    this.load = load;
+    this.longMs = longMs;
+    this.both = both;
+    this.has = both.has;
+    this.on = new Set();
+    this.line = [];
+    both.lines.push(this);
+  }
+  // When the computer is already far behind, one less at once. Never fewer than one.
+  room() {
+    return Math.max(1, this.most - (this.load() > 2 ? 1 : 0));
+  }
+  // Resolves with a function that gives the turn back. Nobody keeps one for good. Whoever has a turn, here or in the other line, gets in with everything else they start: some begin none of several commands before all of them may go, and would wait for themselves.
+  take(gone = () => false, who = null) {
+    return new Promise(ok => {
+      this.line.push({ ok, gone, who });
+      this.next();
+    });
+  }
+  let(x, counts) {
+    const key = {};
+    let clock,
+      on = true;
+    const back = () => {
+      clearTimeout(clock);
+      if (!on) return;
+      on = false;
+      this.on.delete(key);
+      if (x.who) {
+        const n = this.has.get(x.who) - 1;
+        n > 0 ? this.has.set(x.who, n) : this.has.delete(x.who);
+      }
+      this.next();
+    };
+    clock = setTimeout(back, this.longMs);
+    clock.unref?.();
+    if (counts) this.on.add(key);
+    if (x.who) this.has.set(x.who, (this.has.get(x.who) ?? 0) + 1);
+    x.ok(back);
+    if (x.who) for (const l of this.both.lines) if (l !== this && l.line.some(y => y.who === x.who)) l.next();
+  }
+  next() {
+    this.line = this.line.filter(x => {
+      if (!x.gone()) return true;
+      x.ok(() => {});
+      return false;
+    });
+    for (;;) {
+      const own = this.line.findIndex(x => x.who && this.has.has(x.who));
+      if (own >= 0) {
+        this.let(this.line.splice(own, 1)[0], false);
+        continue;
+      }
+      if (!this.line.length || this.on.size >= this.room()) return;
+      this.let(this.line.shift(), true);
+    }
+  }
+}

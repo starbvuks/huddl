@@ -1,0 +1,9 @@
+node_modules
+public/vendor/
+site/shots/raw/
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# What the tests leave behind when they are cut off.
+test/.tmp-*

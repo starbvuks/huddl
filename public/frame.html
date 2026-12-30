@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<style id="base">
+  html { color-scheme: light dark; }
+  body {
+    margin: 0;
+    display: flow-root;
+    font: 14px/1.55 var(--font, system-ui);
+    color: var(--text);
+    background: transparent;
+    overflow-x: hidden;
+  }
+  * { box-sizing: border-box; }
+  svg, canvas, img { max-width: 100%; }
+</style>
+<body>
+<script>
+// Shows one model-made page. This frame has no internet, no storage and no access to the room.
+// `room.send` is offered to the page; the user decides whether the words are really sent.
+window.room = { send: words => parent.postMessage({ say: String(words) }, '*') };
+
+// In braces, so none of these names is taken when the page's own scripts run.
+{
+  const wear = (vars, dark) => {
+    for (const name in vars) document.documentElement.style.setProperty(name, vars[name]);
+    document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  };
+
+  // Scripts that arrive through DOMParser never run, so each one is made anew.
+  const runScripts = made => {
+    for (const old of [...made.head.querySelectorAll('script'), ...document.body.querySelectorAll('script')]) {
+      const script = document.createElement('script');
+      if (old.type) script.type = old.type;
+      script.textContent = old.textContent;
+      if (old.isConnected && document.contains(old)) old.replaceWith(script);
+      else document.body.append(script);
+    }
+    // The page was put in after this frame had loaded. What it waits for has to happen again.
+    dispatchEvent(new Event('DOMContentLoaded'));
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    dispatchEvent(new Event('load'));
+  };
+
+  const show = html => {
+    const made = new DOMParser().parseFromString(html, 'text/html');
+    for (const style of made.head.querySelectorAll('style')) document.head.append(document.adoptNode(style));
+    document.body.className = made.body.className;
+    document.body.style.cssText = made.body.style.cssText;
+    document.body.replaceChildren(...[...made.body.childNodes].map(n => document.adoptNode(n)));
+    runScripts(made);
+  };
+
+  const tellHeight = () => {
+    const { scrollHeight } = document.body;
+    const height = Math.ceil(Math.max(scrollHeight, document.body.getBoundingClientRect().height));
+    document.documentElement.style.overflowY = height > innerHeight + 4 ? 'auto' : 'hidden';
+    parent.postMessage({ height }, '*');
+  };
+
+  addEventListener('message', e => {
+    if (e.source !== parent) return;
+    const { vars, dark, html } = e.data;
+    wear(vars, dark);
+    if (html === undefined || window.shown) return;
+    window.shown = true;
+    show(html);
+    new ResizeObserver(tellHeight).observe(document.body);
+    addEventListener('resize', tellHeight);
+    tellHeight();
+  });
+  parent.postMessage({ ready: true }, '*');
+}
+</script>
+</body>

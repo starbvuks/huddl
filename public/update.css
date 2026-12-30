@@ -1,0 +1,90 @@
+/* A new version: the button in the sidebar, what is new in it, and the moment it goes in. */
+#update {
+  width: 100%;
+  height: 32px;
+  margin-bottom: 4px;
+  gap: 9px;
+}
+#update:not(.done) svg {
+  color: var(--accent);
+}
+#update[hidden] {
+  display: none;
+}
+#update.done {
+  color: var(--dim);
+}
+#pop.newpop {
+  width: 316px;
+  padding: 0;
+}
+.newin-pop {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+.newin-pop > p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.newin {
+  display: grid;
+  gap: 6px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0 0 0 15px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.newin li::marker {
+  color: var(--faint);
+}
+.newin-title {
+  margin: 22px 0 8px;
+}
+.newin-card {
+  padding: 12px 14px;
+}
+.newin-card .newin {
+  max-height: none;
+}
+.newin-do {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.newin-bar {
+  display: block;
+  height: 2px;
+  background: var(--fill-2);
+}
+.newin-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.4s linear;
+}
+#updating {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--bg);
+}
+#updating .loader {
+  position: static;
+  flex: none;
+  height: 30px;
+  min-height: 0;
+  margin-bottom: 10px;
+}
+#updating p {
+  margin: 0;
+  color: var(--dim);
+}
