@@ -1,7 +1,7 @@
 // Goes through what a new person does on a real Windows PC, with the real installer: node windows/check.mjs path/to/Huddl-Setup.exe app|tools
 // app: install, open, documents, close, install again, remove. tools: connect the five tools and talk to a real model.
 // Made for a throwaway computer (see .github/workflows/windows.yml). It installs and removes Huddl and the AI tools, so do not run it on a PC someone uses.
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { appendFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
@@ -320,6 +320,11 @@ if (part === 'update') {
     await kept();
   });
   feed.close();
+  // What follows is tried on the updated copy, in a window the check can reach.
+  await ps('Get-Process Huddl | Stop-Process -Force');
+  await until(async () => (await running()) === '0', 15_000, 'Huddl was still running');
+  await open();
+  await wait(1500);
 }
 
 // On many computers Codex's two ports are taken, by Windows itself for Hyper-V or WSL or by another program, and the
