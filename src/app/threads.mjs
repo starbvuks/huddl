@@ -115,11 +115,25 @@ async function find({ threads, notes, recall }, text, t) {
 /** Of those who usually start, who can answer here. When none of them can, whoever else is connected; when nobody is, all as before. */
 export function atHand({ setup, catalog, keys, settings }) {
   const usual = settings.now.lineup,
-    here = usual.filter(s => !setup.out[s.provider]);
-  if (here.length || !catalog?.length) return here.length ? here : usual;
+    // A colour goes by the place in the line, so whoever is left keeps theirs.
+    here = usual.map((s, i) => ({ ...s, color: s.color ?? i })).filter(s => !setup.out[s.provider]);
+  if (here.length === usual.length || !(here.length || catalog?.length)) return usual;
+  if (here.length) return here;
   const all = catalog.map(p => ({ id: p.id, ready: true })),
     others = setup.lineup(catalog, [], all, keys.list);
   return others.length ? others : usual;
+}
+/** Somebody signed in or out: a thread nobody has written in yet, with the people it was opened with, gets those who can answer now. */
+export function reseat(app) {
+  const ids = l => l.map(s => s.id).join(),
+    now = atHand(app),
+    before = [ids(app.settings.now.lineup), app.hand];
+  app.hand = ids(now);
+  for (const t of app.threads.values()) {
+    const { side, dm, room, archived, seats } = t.meta;
+    if (t.messages.length || side || dm || room || archived) continue;
+    if (before.includes(ids(seats)) && ids(seats) !== app.hand) t.people(structuredClone(now));
+  }
 }
 /** A new thread with what the user wants new ones to start with. `extra` is what this one has of its own. */
 export function createThread(app, extra = {}) {

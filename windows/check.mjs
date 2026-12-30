@@ -535,6 +535,7 @@ if (part === 'tools') {
   await step('a copy with threads and no account says so, and takes you to connecting one', async () => {
     const t = await api('threads', {});
     await page.evaluate(id => (location.hash = id), t.id);
+    await page.reload();
     await page.locator('.hello [data-do="accounts"]').click({ timeout: 40_000 });
     await page.locator('#settings').getByText('Codex', { exact: true }).first().waitFor({ timeout: 10_000 });
     await shot('nobody-connected');

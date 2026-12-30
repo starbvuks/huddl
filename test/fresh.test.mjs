@@ -7,7 +7,7 @@ import test from 'node:test';
 import { Setup, askedIn, callName } from '../src/setup.mjs';
 import { spelled, troubleOf } from '../public/accounts.js';
 import { Providers } from '../src/providers.mjs';
-import { atHand } from '../src/app/threads.mjs';
+import { atHand, reseat } from '../src/app/threads.mjs';
 
 const unix = { skip: process.platform === 'win32' && 'the stand-in is a shell script' };
 const here = new URL('.', import.meta.url).pathname;
@@ -221,8 +221,42 @@ test('a new thread starts with whoever can answer here', () => {
     who = a => atHand(a).map(s => s.provider);
   assert.deepEqual(who(app({})), ['claude', 'codex', 'mine'], 'nobody was asked yet');
   assert.deepEqual(who(app({ claude: false, codex: true })), ['claude', 'mine'], 'who is signed out stays away');
+  assert.equal(atHand(app({ claude: true }))[0].color, 1, 'and nobody takes their colour');
   const out = { claude: true, codex: true, mine: true };
   assert.deepEqual(who(app(out, [])), ['claude', 'codex', 'mine'], 'with nobody at all it says so in the thread');
   const key = { id: 'k1', name: 'Checker' };
   assert.deepEqual(who(app(out, [{ ...key, models: [{ id: 'echo-1', name: 'Echo' }] }], [key])), ['k1']);
+});
+
+test('a thread nobody has written in follows who was connected, any other stays as it is', () => {
+  const usual = ['claude', 'codex'].map(id => ({ id, name: id, provider: id, model: 'm' })),
+    thread = (seats, more = {}, messages = []) => ({
+      messages,
+      meta: { seats, ...more },
+      people(l) {
+        this.meta.seats = l;
+      },
+    }),
+    fresh = thread(usual),
+    used = thread(usual, {}, [{ n: 1 }]),
+    dm = thread(usual, { side: 'x', dm: true }),
+    picked = thread([usual[1], { ...usual[0], id: 'mine' }]),
+    all = [fresh, used, dm, picked],
+    app = {
+      setup: { out: { claude: true, codex: true }, lineup: Setup.prototype.lineup },
+      settings: { now: { lineup: usual } },
+      catalog: [],
+      keys: { list: [] },
+      threads: new Map(all.map((t, i) => [i, t])),
+    },
+    who = () => all.map(t => t.meta.seats.map(s => s.id).join());
+  const as = who();
+  reseat(app);
+  assert.deepEqual(who(), as, 'nobody connected: it stays, and says so');
+  app.setup.out.codex = false;
+  reseat(app);
+  assert.deepEqual(who(), ['codex', ...as.slice(1)]);
+  app.setup.out.claude = false;
+  reseat(app);
+  assert.deepEqual(who(), as, 'and grows again with the next one');
 });

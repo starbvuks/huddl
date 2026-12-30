@@ -58,7 +58,7 @@ import { tidyUp } from './housekeeping.mjs';
 import { Places } from './places.mjs';
 import { Settings } from './settings.mjs';
 import { say } from './talk.mjs';
-import { createThread, nameRoom, openThread } from './threads.mjs';
+import { createThread, nameRoom, openThread, reseat } from './threads.mjs';
 
 const QUICK = 'claude-haiku-5-5',
   GOOD = 'claude-sonnet-5-6';
@@ -83,6 +83,7 @@ const PROVIDER_NAMES = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', kim
  * @property {Keys} keys providers the user added with an API key
  * @property {any} catalog the models each provider has, or null while that is being asked
  * @property {() => Promise<any>} loadCatalog
+ * @property {string} [hand] the ids of who a new thread starts with now
  * @property {(seat: any, brief: string) => any} agentFor the model behind one seat, ready to be asked
  * @property {Usage} usage how much of each plan is used
  * @property {Budgets} budgets where the user said to stop
@@ -233,6 +234,7 @@ async function makeGround(app, { data }) {
           })
           .then(catalog => {
             app.catalog = catalog;
+            reseat(app);
             emit('catalog', { catalog });
             return catalog;
           })

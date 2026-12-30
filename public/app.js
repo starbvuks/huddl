@@ -1749,8 +1749,11 @@ document.addEventListener('pointerup', e => {
 });
 
 /* ---------- live updates ---------- */
+let catalogNews = 0; // how often it was said who is connected
 async function start(first) {
-  const s = await api('state');
+  const at = catalogNews,
+    s = await api('state');
+  if (at !== catalogNews) s.catalog = S.catalog; // said while this was on its way, so it is newer
   if (S.pane) {
     Object.assign(S, { settings: s.settings, usage: s.usage, catalog: s.catalog ?? S.catalog });
     S.threads.clear();
@@ -2103,6 +2106,7 @@ on('usage', d => {
   drawUsage();
 });
 on('catalog', d => {
+  catalogNews++;
   S.catalog = d.catalog;
   drawPeople();
   if (S.cur && !S.cur.messages.length) hello();

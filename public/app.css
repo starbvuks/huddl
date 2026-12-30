@@ -4466,6 +4466,8 @@ article pre.raw {
 .hello .btn {
   max-width: min(100%, 460px);
   margin: 18px auto 0;
+}
+.hello .btn:not(.main) {
   color: var(--dim);
   font-weight: 400;
 }
