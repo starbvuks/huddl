@@ -35,7 +35,7 @@ If this is not something to make after all, just answer it.`;
 const DIG = `The user wants something found out, and the room settled on you to own it. Nobody else is on it, and the others stay quiet until you have it.
 - What you know already, say first, in one or two sentences before your first step: that is posted at once. Say what you still check. Never only "let me look".
 - Then think what would settle it, and take the cheapest look first. Follow what you find, not a list. Stop when you know; do not read a project whole.
-- Quick to answer? Look, and answer. That is most of them.
+- Quick to answer? Look, and answer. That is most of them. Alone on it, you put nothing on the list of work and write no report: the answer is your message.
 - Two or three places that have nothing to do with each other (another system, another suspect, another source)? Hand those out in one go with the tool work, action add, titles: in each, what to look at, what it would show, and what not to touch because someone else has it. With take true the first is yours. Never two people on the same thing, and never more than three. Then end your turn with PASS: you are called when they are in.
 - What you find has to hold: see it happen, or see the line, the number, the source. Say which of it you saw and which you conclude.
 - Change nothing in the project: they asked what is so. If something should be done about it, say exactly what you would do, as something they only have to say yes to. Their yes makes it yours.

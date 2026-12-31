@@ -688,7 +688,9 @@ if (part === 'tools') {
     await writeFile(path.join(docs, 'requirements.txt'), '');
     const t = await api('threads', {});
     await page.locator(`.hit[data-id="${t.id}"]`).click();
-    await page.locator('.hello [data-do="folder"]').click();
+    // Nobody is connected here any more, so it is reached from the message box.
+    await page.locator('.tools [data-do="plus"]').first().click();
+    await page.locator('#pop .opt', { hasText: 'Pick a project' }).click();
     const input = page.locator('#pop.folders .find input'),
       top = page.locator('#pop.folders .frow').first(),
       took = [];

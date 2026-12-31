@@ -122,5 +122,5 @@ export function whoAnswers(t, text, how, { to, by, told }, { makers, other, turn
   const picks = settled(),
     first = (to.length ? to : named && makers.length ? by : (picks ?? free)).filter(id => !turns.includes(id)),
     ids = seats.map(s => s.id).filter(id => heard.includes(id) || first.includes(id));
-  return { picks, first, ids, build, dig, going, asked };
+  return { picks, first, ids, build, dig, going, asked, named: to.length > 0 && !all };
 }

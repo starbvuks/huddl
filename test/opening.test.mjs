@@ -88,6 +88,9 @@ test('with several answering at once nobody posts twice', async t => {
   th.say('Which colour do you all like?');
   await wait(80);
   assert.ok(!said().includes(WORDS));
+  th.say('@Bob which one would you take?');
+  await wait(80);
+  assert.ok(said().includes(WORDS), 'the one who was asked does');
 });
 
 test('after a long silence they are asked for a line, and later each time', async t => {
@@ -108,4 +111,19 @@ test('after a long silence they are asked for a line, and later each time', asyn
   assert.equal(said()[0], 'Two of three tests pass, the last one runs.');
   await wait(120);
   assert.equal(said().at(-1), 'All three pass.');
+});
+
+test('one who is asked by name answers alone, until they bring in somebody', async t => {
+  const turns = [],
+    { th } = room(t, ['Ann', 'Bob', 'Cy'], async ({ id, p }) => {
+      turns.push(id);
+      return id === 'ann' ? (p.includes('bring in') ? 'Done. @Bob, does it hold?' : 'It is blue.') : 'It holds.';
+    });
+  th.say('@Ann which colour is it?');
+  await wait(90);
+  assert.deepEqual(turns, ['ann']);
+  th.say('@Ann do it and bring in who you need');
+  await wait(90);
+  assert.deepEqual(turns.slice(0, 3), ['ann', 'ann', 'bob']);
+  assert.ok(!turns.includes('cy'));
 });

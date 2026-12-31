@@ -1336,8 +1336,9 @@ export class Thread {
     this.changed();
   }
   // How often each may speak now. Whoever is in another room still answers the user.
-  giveTurns({ picks, first, ids, build, asked }, turns) {
-    const settled = picks && !build && !turns.length && !this.endless();
+  giveTurns({ picks, first, ids, build, asked, named }, turns) {
+    // Whoever is spoken to by name answers. The others heard it, and come in when they are spoken to.
+    const settled = !build && !turns.length && (named || (picks && !this.endless()));
     for (const id of ids) {
       const starts = first.includes(id);
       let left = this.turns() + (starts ? 1 : 0);
@@ -1788,7 +1789,8 @@ export class Thread {
       l.last = true;
       return say('last');
     }
-    if (on && this.endless() && !l.through && !small) {
+    // Something was made: there may be a next step. A question is over with its answer.
+    if (on && this.endless() && !l.through && !small && !l.dig) {
       r.left = Math.max(1, r.left);
       this.speak(l.id, 'more');
       return true;
@@ -2054,8 +2056,9 @@ export class Thread {
   }
   // The user is waiting for this one: they took what was said, or are the only one there.
   waitsFor(id) {
-    if (!this.messages.length || this.messages.findLast(m => m.from !== id)?.from !== 'user') return false;
-    return this.lead?.id === id || this.heard().length === 1;
+    const m = this.messages.findLast(x => x.from !== id),
+      only = l => l?.length === 1 && l[0] === id;
+    return m?.from === 'user' && (this.lead?.id === id || this.heard().length === 1 || only(m.takes) || only(m.to));
   }
   // What they write before their first step is an answer already. The user reads it then, not when everything is done.
   opening(id) {

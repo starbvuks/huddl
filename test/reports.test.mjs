@@ -89,6 +89,8 @@ test('a report arrives with the message being written, is saved, and the others 
   assert.equal(r.rev, 1);
   assert.equal(x.t.summary().reports[0].text, undefined);
   assert.equal(x.again().reports[0].text, TEXT);
+  x.t.say('And you, @Bob?');
+  await new Promise(ok => setTimeout(ok, 60));
   const heard = x.prompts.find(([id, p]) => id === 'bob' && p.includes(r.id));
   assert.match(heard[1], /handed over the report "Which lantern".*Buy the brass one/);
   assert.doesNotMatch(heard[1], /lasts far longer/);

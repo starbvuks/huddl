@@ -8,6 +8,11 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 - Picking a project is new. Everything on the computer is found wherever it lies: on the desktop, in OneDrive, on another drive, with or without Git. Typing forgives mistakes, spaces and dashes, and also finds a project by its repository, its threads, or what it is. Each one says what it is made with and when it was last worked on.
 - The folders of the computer can be looked through right there, from Home, Desktop, Documents or any drive, and a new one can be made. A path can be pasted, also one in quotes or of a file.
 - A new thread shows the projects worked on last. When the message names a project, that one is offered instead.
+- Whoever takes what you said writes a sentence before their first step: what they know already, or how they take it. It is there within seconds. Without a word for five minutes they are asked for one, and later ever less often.
+
+### Changed
+- Somebody asked by name answers alone. The others hear it, and come in when they are spoken to.
+- A question is over with its answer. Nobody goes "one step further" on it, puts it on the list of work or writes a report about it.
 
 ### Fixed
 - On Windows, names of files and folders were shown with their whole path in several places, and commands with the whole path of PowerShell.
