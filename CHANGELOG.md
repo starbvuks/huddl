@@ -4,6 +4,8 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-31
+
 ### Added
 - Picking a project is new. Everything on the computer is found wherever it lies: on the desktop, in OneDrive, on another drive, with or without Git. Typing forgives mistakes, spaces and dashes, and also finds a project by its repository, its threads, or what it is. Each one says what it is made with and when it was last worked on.
 - The folders of the computer can be looked through right there, from Home, Desktop, Documents or any drive, and a new one can be made. A path can be pasted, also one in quotes or of a file.
@@ -128,5 +130,6 @@ The first tagged version. It began on 2026-12-26 as "Idea Room" and has been cal
 - **Windows**: an app with an installer, tested on Windows on GitHub.
 
 [Unreleased]: https://github.com/starbvuks/huddl/commits/main
+[1.5.0]: https://github.com/starbvuks/huddl/releases/tag/v1.5.0
 [1.4.2]: https://github.com/starbvuks/huddl/releases/tag/v1.4.2
 [1.4.1]: https://github.com/starbvuks/huddl/releases/tag/v1.4.1

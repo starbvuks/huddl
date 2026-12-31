@@ -705,7 +705,12 @@ if (part === 'tools') {
       await until(
         async () => (await top.innerText().catch(() => '')).startsWith(name),
         45_000,
-        async () => `${typed} does not find ${name}: ${(await page.locator('#pop.folders').innerText()).slice(0, 300)}`,
+        async () => {
+          const all = await api('projects?q='),
+            same = await api(`projects?q=${encodeURIComponent(typed)}`),
+            kept = JSON.parse(await readFile(path.join(data, 'room/places.json'), 'utf8').catch(() => '{}'));
+          return `${typed} does not find ${name}: ${JSON.stringify({ looking: all.looking, all: all.rows.map(r => r.path).slice(0, 12), same: same.rows.length, kept: kept.at && new Date(kept.at), projects: kept.projects?.length, folders: kept.folders?.length, has: (kept.projects ?? []).filter(p => p.path.includes('huddl-work')).map(p => p.path) })}`;
+        },
       );
       took.push(Date.now() - from);
     }
