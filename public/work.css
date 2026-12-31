@@ -1116,3 +1116,6 @@
   color: var(--faint);
   text-decoration: line-through;
 }
+.asRest {
+  color: var(--faint);
+}

@@ -1,6 +1,7 @@
 // Everything the user asked for in a project, and what became of it. Nobody keeps this list: it is their own messages, next to
 // the work that came of each, the checks that still hold for it, and what it changed.
 import { asksOf, requestOf } from '../public/parts.js';
+import { goesOn, nods } from './floor.mjs';
 import { clean } from './text.mjs';
 import { changed } from './why.mjs';
 
@@ -11,14 +12,17 @@ const LONG = 600,
 
 /**
  * @param {{ messages: any[], jobs: any[], here: string, proofs?: any[] }} o proofs: what was shown to work, and whether it still does
- * @returns {{ n: number, text: string, at: string, state: 'there' | 'broken' | 'doing' | 'waiting' | 'leaving' | 'gone', when: string, jobs: any[] }[]} the newest first
+ * talk: no work came of it, it was only answered
+ * @returns {{ n: number, text: string, at: string, state: 'there' | 'broken' | 'doing' | 'waiting' | 'leaving' | 'gone' | 'talk', when: string, jobs: any[] }[]} the newest first
  */
 export function asked({ messages, jobs, here, proofs = [] }) {
   const asks = asksOf(messages),
     by = new Map(asks.map(m => [m.n, []]));
   for (const j of jobs.filter(own)) {
     // A piece nobody had thought of can rest on several things they said.
-    for (const n of j.ahead?.said ?? [requestOf(j, { messages: asks, jobs, here })]) by.get(n)?.push(j);
+    const picked = j.added && /^#(\d+): /.exec(j.words ?? '')?.[1]; // they had this made out of something they had said
+    for (const n of picked ? [+picked] : (j.ahead?.said ?? [requestOf(j, { messages: asks, jobs, here })]))
+      by.get(n)?.push(j);
   }
   // What they asked to have taken out again: the words of that work say which message it was about.
   const back = new Map(
@@ -31,7 +35,7 @@ export function asked({ messages, jobs, here, proofs = [] }) {
   );
   const off = new Map(proofs.filter(p => p.state === 'broken').map(p => [p.id, p.breaks?.at(-1)?.title ?? '']));
   return asks
-    .filter(m => by.get(m.n).length)
+    .filter(m => by.get(m.n).length || (m.text?.trim() && !nods(m.text) && !goesOn(m.text)))
     .map(m => {
       const l = by.get(m.n).sort((a, b) => time(a.made) - time(b.made)),
         is = f => l.some(f);
@@ -49,7 +53,9 @@ export function asked({ messages, jobs, here, proofs = [] }) {
               ? 'doing'
               : is(j => j.state !== 'done')
                 ? 'waiting'
-                : 'there',
+                : l.length
+                  ? 'there'
+                  : 'talk',
         when: l.reduce((a, j) => (time(j.landed) > time(a) ? j.landed : a), ''),
         jobs: l.map(j => ({
           id: j.id,

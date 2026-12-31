@@ -584,7 +584,7 @@ export const PANEL = {
   needsLook: nudgeUp,
   askLook: b => toQuestion(+b.dataset.n),
   ...Object.fromEntries(
-    ['askedOnly', 'askedMore', 'askedChange', 'askedBack'].map(k => [k, b => askedPage?.ASKED[k](b)]),
+    ['askedOnly', 'askedMore', 'askedChange', 'askedBack', 'askedMake'].map(k => [k, b => askedPage?.ASKED[k](b)]),
   ),
   boardView: b => {
     view = b.dataset.v;

@@ -60,7 +60,7 @@ export const light = a =>
     : { ...a, detail: '', out: '', light: true };
 // What decides whether a model has to start over: not the things that change while people live together.
 const FINAL =
-  /usage limit|limit reached|hit your|quota|billing|credit|sign ?in|log ?in|logged|auth|not installed|ENOENT|not found|not supported|does not exist|no access/i;
+  /usage limit|limit reached|hit your|quota|billing|credit|sign ?in|log ?in|logged|auth|not installed|ENOENT|not found|not supported|does not exist|no access|safeguards? flagged/i;
 // Only the person can put these right, so nobody waits for them to go away.
 const SHUT_OUT = /\b401\b|unauthori[sz]ed|not (signed|logged) in|not installed|ENOENT/i;
 const handed = l => (l?.length ? { reports: l.map(x => x.id) } : {});

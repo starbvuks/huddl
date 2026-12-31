@@ -66,6 +66,11 @@ export function troubleOf(error, maker, own = false) {
     return own
       ? { says: `${maker} did not accept your key.`, fix: 'Check the key' }
       : { says: `${maker} is signed out.`, fix: 'Sign in' };
+  // The maker's own rules stopped it. Sending the same again changes nothing.
+  if (/safeguards? flagged/i.test(raw))
+    return {
+      says: `The safety check of ${maker} stopped this message. Nothing is broken, and Huddl has no say in it.`,
+    };
   // Some answer with what their server sent. Only the sentence in it is for people.
   const inside = /"(?:message|detail)"\s*:\s*"((?:[^"\\]|\\.)+)"/.exec(raw)?.[1];
   return { says: (inside ? inside.replace(/\\"/g, '"').replace(/\\n/g, ' ') : raw).slice(0, 300) };

@@ -23,7 +23,7 @@ test('what was asked for', async t => {
   await t.test('each thing they asked for has the state of what came of it, the newest first', () => {
     const messages = [
         said(1, 'A shop'),
-        said(2, 'Nice'),
+        said(2, 'yes'),
         said(3, 'A cart'),
         said(4, 'Dark mode'),
         said(5, 'Search'),
@@ -72,6 +72,20 @@ test('what was asked for', async t => {
       [2, 1],
     );
     assert.equal(l[1].jobs[0].missing, 'Nothing measures it yet');
+  });
+  await t.test('what was only talked about is told apart, until they have it made', () => {
+    const messages = [said(1, 'The menu could have pictures of every coffee'), said(2, 'go on')];
+    assert.deepEqual(
+      asked({ messages, jobs: [], here: 't' }).map(a => [a.n, a.state]),
+      [[1, 'talk']],
+    );
+    const jobs = [
+      { id: 'z', state: 'open', added: true, made: messages[0].at, words: '#1: The menu could have pictures' },
+    ];
+    assert.deepEqual(
+      asked({ messages, jobs, here: 't' }).map(a => [a.n, a.state]),
+      [[1, 'waiting']],
+    );
   });
   await t.test('taking something back names its words and its commits', () => {
     const [a] = asked({

@@ -26,8 +26,10 @@ const STATE = {
     broken: ['Broken', 'circle-alert', 'broken'],
     leaving: ['Being taken out', '', ''],
     gone: ['Taken back', 'undo-2', 'gone'],
+    talk: ['Only talked about', 'message-circle', 'talk'],
   },
   PAGE = 40,
+  MOST = 12, // pieces of work shown for one thing they asked for
   files = new Map(); // by job: what it changed never changes any more
 let of = '',
   asks = null,
@@ -69,19 +71,19 @@ const row = a => {
           ? `${n - left} of ${n} done`
           : STATE[a.state][0],
     faces = [...new Set(a.jobs.map(j => j.by).filter(Boolean))].slice(0, 3).map(who).join('');
-  return `<details class="job asRow ${cls}" data-job="ask:${a.n}" data-n="${a.n}"><summary><span class="lamp">${lamp(a.state)}</span><span class="grow"><b class="asWords">${esc(a.text)}</b><small>${esc(when)}</small></span><span class="asFaces">${faces}</span></summary><div class="in">${a.jobs.map(jobRow).join('')}<div class="asDo"><button class="btn" data-do="goto" data-n="${a.n}">In the chat</button><button class="btn" data-do="askedChange" data-n="${a.n}">Change it</button>${a.jobs.some(j => j.commit) && !['leaving', 'gone'].includes(a.state) ? `<button class="btn" data-do="askedBack" data-n="${a.n}">Take it back</button>` : ''}</div></div></details>`;
+  return `<details class="job asRow ${cls}" data-job="ask:${a.n}" data-n="${a.n}"><summary><span class="lamp">${lamp(a.state)}</span><span class="grow"><b class="asWords">${esc(a.text)}</b><small>${esc(when)}</small></span><span class="asFaces">${faces}</span></summary><div class="in">${a.jobs.slice(-MOST).toReversed().map(jobRow).join('')}${a.jobs.length > MOST ? `<small class="asRest">and ${a.jobs.length - MOST} more before that</small>` : ''}<div class="asDo"><button class="btn" data-do="goto" data-n="${a.n}">In the chat</button>${a.state === 'talk' ? `<button class="btn" data-do="askedMake" data-n="${a.n}">Have it made</button>` : `<button class="btn" data-do="askedChange" data-n="${a.n}">Change it</button>`}${a.jobs.some(j => j.commit) && !['leaving', 'gone'].includes(a.state) ? `<button class="btn" data-do="askedBack" data-n="${a.n}">Take it back</button>` : ''}</div></div></details>`;
 };
 function draw(box) {
   const id = top();
   if (!asks || of !== id) return setHtml(box, loader('Going through what you asked for'));
   const count = k => asks.filter(a => a.state === k).length,
-    l = only ? asks.filter(a => a.state === only) : asks,
+    l = asks.filter(a => (only ? a.state === only : a.state !== 'talk')),
     kinds = Object.keys(STATE).filter(count),
     open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.job));
   setHtml(
     box,
     asks.length
-      ? `<div class="asBar" role="group" aria-label="Show">${['', ...kinds].map(k => `<button class="chip" data-do="askedOnly" data-v="${k}" aria-pressed="${only === k}">${k ? STATE[k][0] : 'All'}<span class="n">${k ? count(k) : asks.length}</span></button>`).join('')}</div><section class="group"><div class="list">${l.slice(0, limit).map(row).join('')}</div></section>${l.length > limit ? `<button class="morebtn" data-do="askedMore">Show ${Math.min(PAGE, l.length - limit)} more</button>` : ''}`
+      ? `<div class="asBar" role="group" aria-label="Show">${['', ...kinds].map(k => `<button class="chip" data-do="askedOnly" data-v="${k}" aria-pressed="${only === k}">${k ? STATE[k][0] : 'All'}<span class="n">${k ? count(k) : asks.length - count('talk')}</span></button>`).join('')}</div><section class="group"><div class="list">${l.slice(0, limit).map(row).join('')}</div></section>${l.length > limit ? `<button class="morebtn" data-do="askedMore">Show ${Math.min(PAGE, l.length - limit)} more</button>` : ''}`
       : `<div class="empty">${ui['message-circle']}<b>Nothing asked for yet</b><p>Everything you ask for shows here with what came of it, and whether it still works.</p></div>`,
   );
   for (const d of box.querySelectorAll('details')) if (open.has(d.dataset.job)) d.open = true;
@@ -130,7 +132,7 @@ export function drawAsked(list) {
 async function open(d) {
   const id = top(),
     a = asks?.find(x => x.n === +d.dataset.n),
-    want = (a?.jobs ?? []).filter(j => j.commit && !files.has(j.id));
+    want = (a?.jobs ?? []).slice(-MOST).filter(j => j.commit && !files.has(j.id));
   if (!want.length) return;
   await Promise.all(
     want.map(j =>
@@ -170,6 +172,22 @@ export const ASKED = {
     draw(here());
   },
   askedChange: b => change(one(+b.dataset.n)),
+  askedMake: async b => {
+    const a = one(+b.dataset.n);
+    b.disabled = true;
+    try {
+      await act('job', {
+        action: 'add',
+        title: a.text.replace(/\s+/g, ' ').slice(0, 120),
+        words: `#${a.n}: ${a.text}`,
+      });
+      note('It is on the list, for whoever is free');
+      load();
+    } catch (e) {
+      note(e.message);
+      b.disabled = false;
+    }
+  },
   askedBack: b => {
     const n = +b.dataset.n;
     menu(

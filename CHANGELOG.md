@@ -10,7 +10,7 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 - Picking a project is new. Everything on the computer is found wherever it lies: on the desktop, in OneDrive, on another drive, with or without Git. Typing forgives mistakes, spaces and dashes, and also finds a project by its repository, its threads, or what it is. Each one says what it is made with and when it was last worked on.
 - The folders of the computer can be looked through right there, from Home, Desktop, Documents or any drive, and a new one can be made. A path can be pasted, also one in quotes or of a file.
 - A new thread shows the projects worked on last. When the message names a project, that one is offered instead.
-- "Asked for" on the board: everything you asked for in a project, in your words, with what came of it, which files that changed, whether it is done, being made, waiting or broken, and whether it still works. From there you change it or take it back. Nobody has to keep the list, it is put together from the messages, the work, Git and the checks.
+- "Asked for" on the board: everything you asked for in a project, in your words, with what came of it, which files that changed, whether it is done, being made, waiting or broken, and whether it still works. From there you change it or take it back. What was only talked about has its own place, and one click has it made. Nobody has to keep the list, it is put together from the messages, the work, Git and the checks.
 - In the code view the line at the bottom says for which words of yours the line under the cursor was written, who wrote it and where that was said.
 - Whoever takes what you said writes a sentence before their first step: what they know already, or how they take it. It is there within seconds. Without a word for five minutes they are asked for one, and later ever less often.
 - Everybody busy. While some are at work and others have nothing to do, everything you ever said in the thread is read again next to what was made of it, and everyone who is free gets a piece of what is missing, all at the same moment and each in another place. Every piece names the messages it comes from. When nothing is missing, nothing is handed out. It can be switched off for a thread or for all of them.
@@ -22,6 +22,7 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 - Claude sums up a long conversation at about 190,000 tokens instead of 365,000. Over two days of real work that comes to 23% less use, with the same steps.
 
 ### Fixed
+- When the safety check of a model's maker stops a message, it is said in plain words at once instead of after three tries.
 - Finding a project on Windows no longer goes through the folders where programs keep their data, and one made while it was looking is found too.
 - What a Codex model did in the browser or with another tool stayed "running" until its whole turn was over, and what came of it was lost. Each step now ends when it ends and shows its result.
 - On Windows, names of files and folders were shown with their whole path in several places, and commands with the whole path of PowerShell.

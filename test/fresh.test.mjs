@@ -188,6 +188,10 @@ test('two of one maker get names of their own and the colour of the maker', () =
 });
 
 test('who cannot answer says why in plain words, and where to put it right', () => {
+  assert.match(
+    troubleOf("API Error: Opus 5.6's safeguards flagged this message (https://x)", 'Claude').says,
+    /^The safety check of Claude stopped/,
+  );
   assert.deepEqual(troubleOf('unexpected status 401 Unauthorized: {"error":{"message":"x"}}', 'Codex'), {
     says: 'Codex is signed out.',
     fix: 'Sign in',
