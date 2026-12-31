@@ -55,6 +55,7 @@ import { Work } from '../work.mjs';
 import { Answers } from './answers.mjs';
 import { visitors } from './visitors.mjs';
 import { tidyUp } from './housekeeping.mjs';
+import { Finder } from './finder.mjs';
 import { Places } from './places.mjs';
 import { Settings } from './settings.mjs';
 import { say } from './talk.mjs';
@@ -454,8 +455,10 @@ function makeCodeViews(app, { data, port, host }) {
       return !!at && dirs.some(d => at === d || at.startsWith(d + path.sep));
     },
   });
+  app.finder = new Finder({ data, threads });
   app.places = new Places({
     threads,
+    finder: app.finder,
     rooms,
     copies,
     settings,

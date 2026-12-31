@@ -33,6 +33,11 @@ const FULL = 420_000,
   TRIES = 3;
 // depth, replies each: a number, 0 = Auto (they decide), -1 = until the user cuts in.
 const ALONG = ['spark', 'news', 'work', 'finish', 'mend', 'last', 'more', 'change', 'back', 'seat', 'again']; // turns the room gives by itself
+// Nobody waits in silence: whoever took what the user said says where they are after this long without a word, and then ever later.
+const HUSH_MS = 5 * 60_000,
+  HUSH_GROWS = 3;
+const HUSH =
+  'The user has not heard from you for a while. Write them one or two sentences now, before your next step: what you know or have so far, and what is still between you and the end. Nothing general. Then go on.';
 const ASIDE = 1; // how often someone without a part in the work may answer a question about it
 const lookFrom = a =>
   Object.fromEntries(
@@ -74,6 +79,7 @@ export class Thread {
     load = () => ({}),
     settleMs = SETTLE_MS,
     graceMs = GRACE_MS,
+    hushMs = HUSH_MS,
     main = () => null,
     find = async () => 'Nothing found.',
     driver = null,
@@ -134,6 +140,7 @@ export class Thread {
     this.held = held;
     this.settleMs = settleMs;
     this.graceMs = graceMs;
+    this.hushMs = hushMs;
     this.awayMs = awayMs;
     this.retryMs = retryMs;
     this.againMs = againMs;
@@ -1154,6 +1161,7 @@ export class Thread {
       waited = was?.state === 'waiting';
     a = { ...a, ...(was ? (was.job ? { job: was.job } : {}) : this.on(a.by)) };
     this.commit({ t: 'act', ...a });
+    if (!was) this.opening(a.by);
     if (brief) return;
     this.traced(this.trace.of(a.id));
     this.work?.air?.file(this, a);
@@ -1566,6 +1574,7 @@ export class Thread {
     if ((!text && !unseen.length) || last?.files?.length || last?.skills?.length) return false;
     const say = `Said to you while you work. You are not being stopped: go on with what you are doing, from where you are, and take this into account.\n${unseen.map(m => `#${m.n} ${this.name(m.from)}${m.to?.includes(id) ? ' to you' : ''}: ${m.text.slice(0, m.from === 'user' ? 4000 : 1200)}`).join('\n\n')}${text ? `${unseen.length ? '\n\n' : ''}For you only: ${text}` : ''}\n\n${answer ? 'Answer right now in one or two plain sentences, before your next step: the room sees them at once. Then carry on with your work without waiting.' : 'No answer is needed. If it changes what you are making, change course from here.'}`;
     r.seen = Math.max(r.seen, n);
+    if (answer) r.due = null; // what they write next answers this
     const ok = await r.agent
       .tell(
         say,
@@ -2019,6 +2028,10 @@ export class Thread {
       round: ALONG.includes(kind) ? 'chat' : kind,
       since: Date.now(),
     });
+    const waits = kind === 'first' && this.waitsFor(id);
+    r.due = waits ? number : null;
+    r.begun = '';
+    if (waits) this.hush(id, r, number);
     let posted = false;
     try {
       const said = await this.hearOut(turn);
@@ -2038,6 +2051,34 @@ export class Thread {
     else if (!this.tabling && !this.talking()) this.table(this.heard(), this.heard()); // switched to the round table mid-talk
     if (!this.talking()) this.changed();
     return posted;
+  }
+  // The user is waiting for this one: they took what was said, or are the only one there.
+  waitsFor(id) {
+    if (!this.messages.length || this.messages.findLast(m => m.from !== id)?.from !== 'user') return false;
+    return this.lead?.id === id || this.heard().length === 1;
+  }
+  // What they write before their first step is an answer already. The user reads it then, not when everything is done.
+  opening(id) {
+    const r = this.run.get(id);
+    if (!r?.due) return;
+    const now = r.due === r.turn && r.busy,
+      words = visible(r.live ?? '').trim();
+    r.due = null;
+    if (!now || words.length < 30 || PASSED.test(words)) return;
+    r.begun = words;
+    this.add(id, words, { round: 'chat' });
+    this.update(id, { live: null });
+  }
+  hush(id, r, turn, ms = this.hushMs) {
+    clearTimeout(r.hushT);
+    const since = this.messages.length;
+    r.hushT = setTimeout(() => {
+      if (this.run.get(id) !== r || r.turn !== turn || !r.busy) return;
+      const said = this.messages.slice(since).some(m => m.from === id);
+      if (!said) this.slip(id, { text: HUSH, answer: true }).catch(() => {});
+      this.hush(id, r, turn, said ? ms : ms * HUSH_GROWS);
+    }, ms);
+    r.hushT.unref?.();
   }
   /** Whether they get a turn now, whatever called them. Their seat is brought up to date first. */
   // Said under their name, but by the model that had the seat then.
@@ -2081,6 +2122,7 @@ export class Thread {
       },
       open = file => {
         if (!current() || file.includes(`/attachments/${this.id.slice(0, 8)}`) || r.opened.includes(file)) return;
+        this.opening(id);
         this.looked(id, file);
         this.update(id, { state: 'reading', live: null, opened: [...r.opened, file].slice(-40) });
       };
@@ -2130,7 +2172,7 @@ export class Thread {
   async tryTurn({ id, kind, r, task, current, knew, prompt }, say, open) {
     for (let n = 0; ; n++)
       try {
-        return await r.agent.turn(prompt, say, open, r.pictures);
+        return without(await r.agent.turn(prompt, say, open, r.pictures), r.begun);
       } catch (e) {
         if (!current()) return null;
         if (task.paused) return 'PASS';
@@ -2500,3 +2542,8 @@ export class Thread {
       }
   }
 }
+// The last message without what was posted of it already.
+const without = (said, opened) => {
+  const t = String(said ?? '').trim();
+  return opened && t.startsWith(opened) ? t.slice(opened.length).trim() || 'PASS' : said;
+};

@@ -6,6 +6,7 @@ import { appendFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/p
 import { existsSync } from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -676,6 +677,53 @@ if (part === 'tools') {
   id = (await api('threads', {})).id;
 
   // A document that is always the same, so the pages can be compared with the Mac's.
+  await step('a project is found wherever it lies, and its folder can be walked to', async () => {
+    const drive = (await stat('D:\\').catch(() => null)) ? 'D:\\' : 'C:\\',
+      far = path.join(drive, 'huddl-work', 'clients', 'Shop Floor'),
+      near = path.join(homedir(), 'Desktop', 'InvoiceTool'),
+      docs = path.join(homedir(), 'OneDrive', 'Documents', 'Weather Bot');
+    for (const d of [far, near, docs]) await mkdir(d, { recursive: true });
+    await writeFile(path.join(far, 'package.json'), '{"description":"Orders and stock","dependencies":{"next":"1"}}');
+    await writeFile(path.join(near, 'InvoiceTool.sln'), '');
+    await writeFile(path.join(docs, 'requirements.txt'), '');
+    const t = await api('threads', {});
+    await page.locator(`.hit[data-id="${t.id}"]`).click();
+    await page.locator('.hello [data-do="folder"]').click();
+    const input = page.locator('#pop.folders .find input'),
+      top = page.locator('#pop.folders .frow').first(),
+      took = [];
+    for (const [typed, name] of [
+      ['shop flor', 'Shop Floor'],
+      ['invoicetool', 'InvoiceTool'],
+      ['wether', 'Weather Bot'],
+      [`${far.slice(0, -3)}`, 'Shop Floor'],
+    ]) {
+      const from = Date.now();
+      await input.fill(typed);
+      await until(
+        async () => (await top.innerText().catch(() => '')).startsWith(name),
+        45_000,
+        `${typed} does not find ${name}: ${(await page.locator('#pop.folders').innerText()).slice(0, 300)}`,
+      );
+      took.push(Date.now() - from);
+    }
+    await shot('picker');
+    await page.locator(`#pop.folders .fplaces button[data-at="${drive.replace('\\', '\\\\')}"]`).click();
+    for (const n of ['huddl-work', 'clients', 'Shop Floor'])
+      await page.locator('#pop.folders .frow b', { hasText: new RegExp(`^${n}$`) }).click();
+    await until(
+      async () => (await page.locator('#pop.folders .ffoot').innerText()).includes('Work in Shop Floor'),
+      10_000,
+      'it did not get there',
+    );
+    await shot('picker-inside');
+    const strip = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.body).paddingTop)),
+      box = await page.locator('#pop.folders').boundingBox();
+    need(box.y >= strip, `it lies under the window buttons: ${box.y} of ${strip}`);
+    await page.locator('#pop.folders .ffoot .btn.main').click();
+    await until(async () => (await api(`threads/${t.id}`)).folder === far, 10_000, 'the thread does not work there');
+    return `found in ms: ${took.join(', ')}, places: ${(await api('folders')).places.map(x => x.name).join(', ')}`;
+  });
   await step('it quits cleanly', quit);
   const doc = {
     t: 'report',

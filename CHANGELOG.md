@@ -4,6 +4,14 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+- Picking a project is new. Everything on the computer is found wherever it lies: on the desktop, in OneDrive, on another drive, with or without Git. Typing forgives mistakes, spaces and dashes, and also finds a project by its repository, its threads, or what it is. Each one says what it is made with and when it was last worked on.
+- The folders of the computer can be looked through right there, from Home, Desktop, Documents or any drive, and a new one can be made. A path can be pasted, also one in quotes or of a file.
+- A new thread shows the projects worked on last. When the message names a project, that one is offered instead.
+
+### Fixed
+- On Windows, names of files and folders were shown with their whole path in several places, and commands with the whole path of PowerShell.
+
 ## [1.4.2] - 2026-12-31
 
 ### Changed

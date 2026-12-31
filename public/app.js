@@ -32,7 +32,6 @@ import {
   show,
   shut,
   popFor,
-  placePop,
   fillIcons,
   face,
   look,
@@ -471,7 +470,7 @@ document.addEventListener('drop', e => {
   if (S.cur) uploadAll(e.dataTransfer.files);
 });
 const byPath = p =>
-  attach(p.split('/').pop(), /\.(png|jpe?g|gif|webp|heic|tiff?|bmp)$/i.test(p) ? 'image/' : '', id =>
+  attach(p.split(/[\\/]/).pop(), /\.(png|jpe?g|gif|webp|heic|tiff?|bmp)$/i.test(p) ? 'image/' : '', id =>
     api(`threads/${id}/attach`, { path: p }),
   );
 function addPaths(paths) {
@@ -659,6 +658,7 @@ function pickAt(b) {
 }
 let soon = 0; // the user is typing: whoever reads it first gets ready
 text.addEventListener('input', () => {
+  if (!S.cur?.folder && !S.cur?.messages.length) picker().then(p => p.tellNear(text.value));
   if (S.cur && text.value.length > 2 && Date.now() - soon > 120_000) {
     soon = Date.now();
     api('soon', {}).catch(() => {});
@@ -751,83 +751,30 @@ const answerWith = (el, words) => {
 };
 
 /* ---------- the folder a thread works in ---------- */
-let folders = null;
-async function folder(at) {
-  const box = show(
-    at,
-    `<label class="find">${ui.search}<input placeholder="Find a folder, or type its path" aria-label="Folder" autocomplete="off" spellcheck="false"></label><div class="flist scroll"><p class="quiet pad">Looking for your projects</p></div>`,
-    { cls: 'folders' },
-  );
-  if (!box) return;
-  const input = box.querySelector('input'),
-    out = box.querySelector('.flist');
-  input.focus();
-  let l = [],
-    on = 0;
-  const choose = async p => {
-    shut();
-    const id = S.cur.id;
-    try {
-      await api(`threads/${id}`, { folder: p });
-      S.cur.folder = p;
-      const row = S.threads.get(id);
-      if (row) row.folder = p;
-      drawHead();
-      drawRoom();
-      drawShell();
-      drawStudio();
-      drawSide();
-      $('list').querySelector('.hello')?.remove();
-      hello();
-      note(p ? `They work in ${p}` : 'No folder');
-    } catch (e) {
-      note(e.message);
-    }
-  };
-  const draw = () => {
-    const q = input.value.trim();
-    l = [
-      ...(/[\\/]/.test(q) ? [q] : []),
-      ...(folders ?? []).filter(p => p.toLowerCase().includes(q.toLowerCase()) && p !== q),
-    ].slice(0, 40);
-    on = Math.min(on, Math.max(0, l.length - 1));
-    out.innerHTML =
-      (S.cur.folder && !q ? `<button class="opt" data-f="">${ui.x}<span class="grow">No folder</span></button>` : '') +
-      (l
-        .map(
-          (p, i) =>
-            `<button class="opt two${i === on ? ' on' : ''}" data-f="${esc(p)}">${ui['folder-open']}<span class="grow cut">${esc(p.split(/[\\/]/).filter(Boolean).pop() ?? p)}<small class="cut">${esc(p)}</small></span>${p === S.cur.folder ? `<span class="tick">${ui.check}</span>` : ''}</button>`,
-        )
-        .join('') ||
-        (folders ? '<p class="quiet pad">Nothing by that name. Type the whole path, like ~/Documents/thing</p>' : ''));
-  };
-  input.oninput = () => {
-    on = 0;
-    draw();
-  };
-  input.onkeydown = e => {
-    if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
-      e.preventDefault();
-      on = (on + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % Math.max(1, l.length);
-      draw();
-      out.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
-    }
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (l[on]) choose(l[on]);
-    }
-  };
-  out.onclick = e => {
-    const b = e.target.closest('[data-f]');
-    if (b) choose(b.dataset.f);
-  };
-  if (folders) draw();
-  folders = await api('projects').catch(() => folders ?? []);
-  if (box.isConnected) {
-    draw();
-    placePop(false);
+// Fetched once the page stands: nobody needs it to see their thread.
+const picker = () => import('./pickfolder.js');
+const folder = at => picker().then(p => p.pickFolder(at, { now: S.cur.folder, choose: workIn }));
+async function workIn(p) {
+  const id = S.cur.id;
+  try {
+    const { folder: is } = (await api(`threads/${id}`, { folder: p })) ?? {},
+      at = is ?? p;
+    const row = S.threads.get(id);
+    if (row) row.folder = at;
+    if (S.cur.id !== id) return;
+    S.cur.folder = at;
+    drawHead();
+    drawRoom();
+    drawShell();
+    drawStudio();
+    drawSide();
+    hello();
+    note(at ? `They work in ${at}` : 'No folder');
+  } catch (e) {
+    note(e.message);
   }
 }
+setTimeout(() => picker().then(p => p.atHand(workIn)), 400);
 export function keep(at, m) {
   const box = show(
     at,
@@ -1525,7 +1472,7 @@ export const DO = {
                 ? []
                 : [
                     {
-                      label: S.cur.folder ? S.cur.folder.split('/').pop() : 'Work in a folder',
+                      label: S.cur.folder ? S.cur.folder.split(/[\\/]/).pop() : 'Pick a project',
                       sub: S.cur.folder || 'Commands and files start there',
                       icon: ui['folder-open'],
                       run: () => folder(b),

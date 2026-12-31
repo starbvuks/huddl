@@ -189,6 +189,7 @@ export interface ThreadParts {
   /** How long the thread waits: for more words, for the last to finish, and before it tries again. In milliseconds. */
   settleMs?: number;
   graceMs?: number;
+  hushMs?: number;
   awayMs?: number;
   retryMs?: number;
   againMs?: number;

@@ -56,8 +56,9 @@ export function command(x) {
       .split(' '),
     name = prog
       .replace(/^["'(]+|["')]+$/g, '')
-      .split('/')
-      .pop(),
+      .split(/[\\/]/)
+      .pop()
+      ?.replace(/\.exe$/i, ''),
     more = [];
   for (const w of rest) {
     if (more.length === 2 || !/^[\w@][\w@:.-]*$/.test(w)) break;

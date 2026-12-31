@@ -33,6 +33,10 @@
 .pc #review {
   height: calc(100vh - 40px - var(--strip));
 }
+/* The project picker reaches the top of a low window. */
+.pc #pop.folders {
+  height: min(440px, calc(100vh - 16px - var(--strip)));
+}
 .pc #toast {
   top: calc(var(--strip) + var(--head) + 12px);
 }

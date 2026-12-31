@@ -27,7 +27,7 @@ export const who = id => {
 // Whose folder it is, in as few words as there is room for.
 export const placeName = p =>
   !p?.id
-    ? hub.places[0]?.dir.split('/').pop() || 'The project'
+    ? hub.places[0]?.dir.split(/[\\/]/).pop() || 'The project'
     : p.by
       ? `${who(p.by).name}: ${p.title || p.branch}`
       : p.title || p.branch || 'A copy';

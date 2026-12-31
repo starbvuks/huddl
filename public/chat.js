@@ -65,7 +65,7 @@ export function inline(s) {
       if (code) return `<code>${code.slice(1, -1)}</code>`;
       if (bold) return `<strong>${bold.slice(2, -2).replace(/`([^`]+)`/g, '<code>$1</code>')}</strong>`;
       if (soft) return `<em>${soft}</em>`;
-      if (pic) return alt || pic.split('/').pop();
+      if (pic) return alt || pic.split(/[\\/]/).pop();
       if (path)
         return S.guest
           ? named
@@ -269,7 +269,7 @@ const sort = o =>
         ? ['zap', 'Used the skill', o.slice(6)]
         : o.startsWith('canvas')
           ? ['frame', 'Looked at', o === 'canvas' ? 'the canvas' : `“${o.slice(7)}” on the canvas`]
-          : ['file-text', 'Looked at', o.split('/').pop()];
+          : ['file-text', 'Looked at', o.split(/[\\/]/).pop()];
 const NOW = {
   'Looked up': 'Looking up',
   Read: 'Reading',
@@ -756,7 +756,7 @@ export function hello() {
   if (!S.cur.messages.length)
     $('list').prepend(
       node(
-        `<div class="hello"><div class="crowd">${S.cur.seats.map(s => face(s, 'big')).join('')}</div>${S.cur.dm ? `<h2>${esc(S.cur.seats[0].name)}</h2><p>Only the two of you see this. The others never hear of it.</p>` : `<h2>${S.cur.room ? 'Nobody has said anything here yet' : 'What are you thinking about?'}</h2><p>${S.cur.room ? esc(S.cur.room.purpose) : S.cur.seats.some(s => linked(s.provider)) ? 'Everyone hears it at the same moment.' : 'Nobody here is connected yet. Connect one AI account and you can start.'}</p>${S.side || S.cur.room ? '' : !S.cur.seats.some(s => linked(s.provider)) ? '<button class="btn main" data-do="accounts">Connect an AI account</button>' : `<button class="btn" data-do="folder">${ui['folder-open']}<span class="cut">${S.cur.folder ? esc(S.cur.folder) : 'Work in a folder'}</span></button>`}`}</div>`,
+        `<div class="hello"><div class="crowd">${S.cur.seats.map(s => face(s, 'big')).join('')}</div>${S.cur.dm ? `<h2>${esc(S.cur.seats[0].name)}</h2><p>Only the two of you see this. The others never hear of it.</p>` : `<h2>${S.cur.room ? 'Nobody has said anything here yet' : 'What are you thinking about?'}</h2><p>${S.cur.room ? esc(S.cur.room.purpose) : S.cur.seats.some(s => linked(s.provider)) ? 'Everyone hears it at the same moment.' : 'Nobody here is connected yet. Connect one AI account and you can start.'}</p>${S.side || S.cur.room ? '' : !S.cur.seats.some(s => linked(s.provider)) ? '<button class="btn main" data-do="accounts">Connect an AI account</button>' : `<button class="btn" data-do="folder">${ui['folder-open']}<span class="cut">${S.cur.folder ? esc(S.cur.folder) : 'Pick a project'}</span></button>${S.cur.folder ? '' : '<div class="near"></div>'}`}`}</div>`,
       ),
     );
 }

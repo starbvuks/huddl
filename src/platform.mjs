@@ -146,6 +146,13 @@ export const start = (cmd, args, o = {}) => {
   const r = real(cmd);
   return spawn(r.file, [...r.args, ...args], { windowsHide: true, ...o, env: envOf(r, o.env) });
 };
+/** Starts a file of ours with the Node this runs on: in the Windows app that is the app itself. */
+export const startOwn = (file, args = []) =>
+  spawn(process.execPath, [file, ...args], {
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'ignore'],
+    env: inApp ? { ...process.env, [AS_NODE]: '1' } : process.env,
+  });
 export const run = (cmd, args, o = {}) =>
   new Promise((ok, no) => {
     const r = real(cmd),

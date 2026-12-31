@@ -74,7 +74,14 @@ export const diff = t =>
     )
     .join('')}</div>`;
 const what = a => (!a.detail ? '' : a.kind === 'file' ? diff(a.detail) : `<pre>${esc(a.detail)}</pre>`);
-export const near = s => (s.length > 56 && /^[~/]/.test(s) && !s.includes(', ') ? s.split('/').slice(-3).join('/') : s);
+export const near = s =>
+  s.length > 56 && /^([~/]|[A-Z]:)/.test(s) && !s.includes(', ')
+    ? s
+        .split(/(?=[\\/])/)
+        .slice(-3)
+        .join('')
+        .slice(1)
+    : s;
 // The name first, then where it is: in a narrow row the name is what has to stay.
 const named = t => {
   const l = t.split(/[\\/]/),

@@ -36,6 +36,7 @@ export const POST = {
     if (t.meta.hands && t.meta.files) warmUp(app, t);
     return json(t.detail());
   },
+  '/api/folders': async ({ app, b, json }) => json(await app.finder.make(b.in, b.name)),
   '/api/memory': async ({ app: { memory }, b, json, end }) => {
     if (b.do === 'add') await memory.add(b.text);
     else if (b.do === 'edit') await memory.edit(String(b.id), String(b.text ?? ''));

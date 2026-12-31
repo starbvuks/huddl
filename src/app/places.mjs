@@ -1,13 +1,10 @@
 // Where a thread works: its folder, the branch and copies made of it, and what of it can be seen in a browser.
 import { existsSync } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { HOME, WIN, full, shortPath as short } from '../platform.mjs';
 import * as project from '../project.mjs';
-
-const KNOWN_FOR = 5 * 60_000;
-const NOT_CODE = /^(\.|node_modules$|Library$|Applications$|Movies$|Music$|Pictures$|Public$)/;
-const LOOK_IN = ['Documents', 'Developer', 'Projects', 'Code', 'code', 'dev', 'src'];
+import { pasted } from './finder.mjs';
 
 const refuse = text => {
   throw Object.assign(new Error(text), { code: 409 });
@@ -15,17 +12,26 @@ const refuse = text => {
 const urlOf = p => p.split('/').map(encodeURIComponent).join('/');
 
 export class Places {
-  #known = null;
-  /** @param {{ threads: Map<string, any>, rooms: any, copies: any, settings: any, showing: any, ports: number[] }} parts */
+  /** @param {{ threads: Map<string, any>, rooms: any, copies: any, settings: any, showing: any, finder: any, ports: number[] }} parts */
   constructor(parts) {
     Object.assign(this, parts);
   }
 
   /** The folder the user named, as it is kept: `~/code/shop`. Throws when a thread cannot work there. */
   async folder(raw) {
-    const p = full(raw) || HOME;
-    if (!(await stat(p).catch(() => null))?.isDirectory()) refuse(`There is no folder ${short(p)}.`);
-    if (p === HOME || p === path.parse(p).root) refuse('Pick a folder inside your home folder.');
+    let p = full(pasted(raw)) || HOME;
+    const there = await stat(p).catch(() => null);
+    if (there?.isFile()) p = path.dirname(p);
+    else if (!there?.isDirectory()) {
+      const near = (await this.finder?.instead(raw).catch(() => [])) ?? [];
+      refuse(`There is no folder ${short(p)}.${near.length ? ` Did you mean ${near.join(' or ')}?` : ''}`);
+    }
+    if (p === HOME || p === path.parse(p).root)
+      refuse(
+        p === HOME
+          ? 'That is your whole home folder. Pick one folder in it.'
+          : 'That is a whole drive. Pick one folder on it.',
+      );
     return short(p);
   }
   /** The folder a thread works in, as a full path. */
@@ -40,38 +46,6 @@ export class Places {
   }
   everyRoom(t) {
     return [...new Set([t, ...this.rooms.family(t), ...this.rooms.dms(t)])];
-  }
-
-  /** The folders the user works in most: those of the threads first, then the Git projects changed last. */
-  async projects() {
-    if (this.#known && Date.now() - this.#known.at < KNOWN_FOR) return this.#known.list;
-    const weights = new Map(),
-      add = (dir, weight) => {
-        if (dir) weights.set(dir, (weights.get(dir) ?? 0) + weight);
-      };
-    for (const t of this.threads.values()) {
-      add(t.home(), 50);
-      for (const a of t.acts.slice(-200))
-        if (a.folder?.startsWith('~') && ['run', 'file'].includes(a.kind)) add(a.folder, 1);
-    }
-    const look = async (dir, deep) => {
-      for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-        if (!e.isDirectory() || NOT_CODE.test(e.name)) continue;
-        const p = path.join(dir, e.name),
-          git = await stat(path.join(p, '.git')).catch(() => null);
-        if (git) {
-          const changed = (await stat(path.join(p, '.git', 'index')).catch(() => git)).mtimeMs;
-          add(short(p), 30 / (1 + (Date.now() - changed) / 864e5));
-        } else if (deep > 0) await look(p, deep - 1);
-      }
-    };
-    await Promise.all(LOOK_IN.map(d => look(path.join(HOME, d), 3)));
-    const list = [...weights]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 60)
-      .map(([p]) => p);
-    this.#known = { at: Date.now(), list };
-    return list;
   }
 
   #move(t, folder, own) {

@@ -4550,12 +4550,187 @@ button.purpose:hover {
 }
 /* ---------- who someone is, folders ---------- */
 #pop.folders {
-  width: 340px;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 16px));
+  height: min(440px, calc(100vh - 16px));
   padding: 0;
+  overflow: hidden;
+}
+.fwhere {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.fplaces {
+  flex: none;
+  width: 142px;
+  padding: 6px;
+  border-right: 1px solid var(--line);
+}
+.fplaces button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--dim);
+}
+.fplaces button:first-child {
+  margin-bottom: 7px;
+}
+.fplaces svg {
+  flex: none;
+  font-size: 14px;
+}
+.fplaces button:hover {
+  color: var(--text);
+}
+.fplaces button[aria-current="true"] {
+  background: var(--fill-2);
+  color: var(--text);
+}
+.fmain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.fcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  flex: none;
+  padding: 7px 10px 3px;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+.fcrumbs[hidden],
+.ffoot[hidden] {
+  display: none;
+}
+.fcrumbs button {
+  padding: 2px 4px;
+  border-radius: 5px;
+  color: var(--dim);
+}
+.fcrumbs button:hover,
+.fcrumbs button[aria-current="true"] {
+  color: var(--text);
+}
+.fcrumbs svg {
+  font-size: 11px;
 }
 .flist {
-  max-height: 300px;
-  padding: 4px;
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+}
+.flist h4 {
+  padding: 12px 9px 5px;
+  color: var(--faint);
+  font-size: 12px;
+  font-weight: 500;
+}
+.frow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 4px 5px 4px 9px;
+  border-radius: 8px;
+  cursor: default;
+}
+.frow.on,
+.frow:hover {
+  background: var(--fill-2);
+}
+.frow > svg {
+  flex: none;
+  color: var(--faint);
+  font-size: 15px;
+}
+.frow b {
+  font-weight: 500;
+}
+.frow i {
+  margin-left: 8px;
+  color: var(--faint);
+  font-size: 12px;
+  font-style: normal;
+}
+.frow small {
+  display: block;
+  color: var(--faint);
+  font-size: 12px;
+}
+.frow time {
+  flex: none;
+  color: var(--faint);
+  font-size: 12px;
+}
+.frow .ib,
+.frow .btn {
+  flex: none;
+  opacity: 0;
+}
+.frow .btn {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.frow:is(:hover, .on) :is(.ib, .btn),
+.frow :is(.ib, .btn):focus-visible {
+  opacity: 1;
+}
+.ffoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 46px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+}
+.ffoot .btn {
+  flex: none;
+  max-width: 60%;
+}
+.ffoot .field {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .fwhere {
+    flex-direction: column;
+  }
+  .fplaces {
+    display: flex;
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+  .fplaces button {
+    flex: none;
+    width: auto;
+    margin: 0 !important;
+  }
+}
+/* A new thread: the projects at hand, right under the greeting. */
+.near {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  max-width: 520px;
+  margin: 12px auto 0;
+}
+.near .chip.meant {
+  color: var(--text);
 }
 .opt.two small.cut {
   max-width: 100%;
