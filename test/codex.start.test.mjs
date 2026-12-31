@@ -85,18 +85,15 @@ test('when it does not start at all, its own reason is what people read', unix, 
 
 test('started anew in the middle of being asked, as after a sign-in, it is asked again', unix, async t => {
   const { codex, runs } = await ask(t, {}, p => {
-    const { start } = p.rpc.codex;
-    let once = true;
-    p.rpc.codex.start = function () {
-      const up = start.call(this);
-      if (once) setTimeout(() => p.renew(), 60);
-      once = false;
-      return up;
-    };
+    const look = setInterval(() => {
+      if (!p.rpc.codex.child) return;
+      clearInterval(look);
+      p.renew();
+    }, 1);
   });
   assert.equal(codex.error, undefined);
   assert.equal(codex.models.length, 1);
-  assert.ok(runs.length >= 1);
+  assert.ok(runs.length >= 1, 'the one that was cut off may not have got as far as saying so');
 });
 
 test('settings Codex cannot read are named too', unix, async t => {

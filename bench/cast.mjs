@@ -61,6 +61,7 @@ const STEPS = [
 
 // What a turn used, made up like everything here. Not everybody says it, as in life.
 let book = { turn: () => () => {} };
+export const steady = ask => ask();
 export const keepBook = b => {
   book = b;
 };
