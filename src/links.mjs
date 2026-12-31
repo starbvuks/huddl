@@ -1,8 +1,9 @@
 // The apps the user connects: Linear, Notion, their own server, anything that speaks the Model Context Protocol. Connected once,
 // every model in the room can use them, whoever made the model. Models see one tool, not a hundred: they ask for the details of what they need.
 import { randomUUID } from 'node:crypto';
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { swap } from './platform.mjs';
 
 const FAST = 20_000,
   SLOW = 90_000,
@@ -161,7 +162,7 @@ export class Links {
       .catch(() => {})
       .then(async () => {
         await writeFile(at, text, { mode: 0o600 });
-        await rename(at, this.file);
+        await swap(at, this.file);
       }));
     this.emit('links', { links: this.view() });
   }

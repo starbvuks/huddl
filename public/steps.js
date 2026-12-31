@@ -153,10 +153,13 @@ export const brief = s => {
   const t = String(s)
     .replace(/^\/bin\/(?:z|ba)?sh -l?c\s+['"]?/, '')
     .replace(
-      /^"?(?:[A-Za-z]:\\[^"]*?\\)?(?:powershell|pwsh)(?:\.exe)?"?\s+(?:-(?!c)\w+\s+(?:Bypass\s+)?)*-c(?:ommand)?\s+['"]?/i,
+      /^["']?(?:[A-Za-z]:\\[^"']*?\\)?(?:powershell|pwsh)(?:\.exe)?["']?\s+(?:-(?!c)\w+\s+(?:Bypass\s+)?)*-c(?:ommand)?\s+['"]?/i,
       '',
     )
-    .replace(/^(?:cd\s+(?:'[^']*'|"[^"]*"|\S+)\s*(?:&&|;)\s*|[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|[^\s;]*)\s*;?\s*)+/, '')
+    .replace(
+      /^(?:(?:cd|Set-Location|pushd)\s+(?:\/d\s+|-(?:Literal)?Path\s+)?(?:'[^']*'|"[^"]*"|\S+?)\s*(?:&&|;)\s*|\$env:\w+\s*=\s*(?:'[^']*'|"[^"]*"|[^\s;]*)\s*;\s*|[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|[^\s;]*)\s*;?\s*)+/i,
+      '',
+    )
     .replace(/(?<![\w.@+~-])(?:~|\/[\w.@~-]+)(?:\/[\w.@+~-]+){2,}/g, p => p.split('/').slice(-1)[0])
     .replace(/(?<!\w)[A-Za-z]:(?:\\[\w.@+~-]+){3,}/g, p => p.split('\\').at(-1) ?? p);
   return t.trim() || s;

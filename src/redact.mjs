@@ -26,4 +26,4 @@ export const redact = s =>
 
 /** Where passwords and keys are kept, in a path or a command. */
 export const SECRET =
-  /(Microsoft[\\/](Credentials|Protect)|Google[\\/]Chrome[\\/]User Data|\.ssh|\.aws|\.gnupg|\.netrc|Keychains|\.config\/gh|\.env)(?![\w-])|\bsecurity\s+(find|dump|export)|credentials?\.json/i;
+  /(Microsoft[\\/](Credentials|Protect)|Google[\\/]Chrome[\\/]User Data|\.ssh|\.aws|\.gnupg|\.netrc|Keychains|\.config\/gh|\.env)(?![\w-])|\bsecurity\s+(find|dump|export)|\b(cmdkey|vaultcmd)\b|\bGet-(StoredCredential|Secret)\b|ConvertFrom-SecureString|(Microsoft[\\/]Edge|BraveSoftware[\\/]Brave-Browser)[\\/]User Data|Mozilla[\\/]Firefox[\\/]Profiles|credentials?\.json/i;

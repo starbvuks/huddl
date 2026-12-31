@@ -1,7 +1,8 @@
 // What carries over from one thread to the next: a short list the user can read, change and empty. Everything else a thread knows stays in that thread.
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { alike } from '../public/asks.js';
+import { swap } from './platform.mjs';
 import { redact } from './redact.mjs';
 const MAX = 60,
   SHOWN = 8000;
@@ -25,7 +26,7 @@ export class Memory {
       .catch(() => {})
       .then(async () => {
         await writeFile(`${this.file}.new`, text, { flush: true });
-        await rename(`${this.file}.new`, this.file);
+        await swap(`${this.file}.new`, this.file);
       }));
   }
   async add(text, { by = 'user', name = '', thread = '' } = {}) {

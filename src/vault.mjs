@@ -2,9 +2,9 @@
 // in the Keychain on a Mac, and on Windows sealed for this user by Windows. Nothing in here is ever shown, logged or sent to a page.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { WIN } from './platform.mjs';
+import { WIN, plainEnv, swap } from './platform.mjs';
 
 const NAME = 'com.idea-room.links';
 // What is secret goes in through the program's input, never as an argument: arguments are visible to every other program.
@@ -40,8 +40,6 @@ const mac = service => ({
       `add-generic-password -U -s ${service} -a huddl -l "Huddl connections" -w ${key}\n`,
     ),
 });
-// Started from PowerShell 7, Windows' own PowerShell would look for its modules in the wrong place and find none.
-const plainEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^psmodulepath$/i.test(k)));
 const ps = (script, input) =>
   run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], input, plainEnv());
 const windows = file => ({
@@ -115,7 +113,7 @@ export class Vault {
           body = Buffer.concat([c.update(JSON.stringify(all), 'utf8'), c.final()]);
         await mkdir(path.dirname(this.file), { recursive: true });
         await writeFile(`${this.file}.new`, Buffer.concat([iv, c.getAuthTag(), body]), { mode: 0o600 });
-        await rename(`${this.file}.new`, this.file);
+        await swap(`${this.file}.new`, this.file);
       });
     this.last = next;
     return next;

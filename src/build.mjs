@@ -31,7 +31,9 @@ const tail = (s, n = 1800) => {
 };
 const KEPT = 80,
   LANDED = 200,
+  FILES = 60,
   BUILDS = 3,
+  TOGETHER = 24, // test files in one run
   HEAVY = /\b(swift (test|build)|xcodebuild|cargo|gradlew?|bazel|cmake|ninja|make)\b/;
 // A check belongs to the code it checks. Written down in one copy with the full path to another, it would try that other one, and everybody's checks would stand in line for the same build folder. How many cores a build may use is not for one of them to say either.
 export function homed(command, own, others) {
@@ -110,15 +112,123 @@ export function bunched(commands) {
             ].join(' '),
       from: g.from,
     })),
-    ...alone.map(([c]) => ({ command: c, from: [c] })),
+    ...gathered(alone.map(([c]) => c)),
   ];
+}
+// The same for test files: a file that five checks name is run once, with the others from its folder. What is read into it is only what is plain to see, a folder, a look at the types or the style, and one runner with its files.
+const EASY =
+    /^(?:(?:npx|pnpm|yarn)(?: --no-install)? |npm run (?:-s |--silent )?)?(?:tsc|typecheck|types?|lint|biome|eslint)(?: [\w@.:/=-]+)*$/,
+  RUNNERS = [
+    /^(?<env>(?:\w+=[\w./:-]* )*)(?<run>node) (?<rest>.*--test\b.*)$/,
+    /^(?<env>(?:\w+=[\w./:-]* )*)(?<run>(?:npx |pnpm (?:exec )?|yarn )?vitest run) (?<rest>.+)$/,
+    /^(?<env>(?:\w+=[\w./:-]* )*)(?<run>(?:python3? -m )?pytest) (?<rest>.+)$/,
+  ];
+export function files(command) {
+  const steps = command
+    .trim()
+    .replace(/[ \t]+/g, ' ')
+    .split(' && ');
+  const at = /^cd ([\w@.+/-]+|'[^']+'|"[^"$`\\]+")$/.test(steps[0]) ? steps.shift() : '',
+    last = steps.pop() ?? '',
+    m = RUNNERS.map(r => last.match(r)).find(Boolean)?.groups;
+  if (!m || !steps.every(s => EASY.test(s))) return null;
+  const words = m.rest.match(/(?:[^\s'"]|'[^']*'|"[^"$`\\]*")+/g) ?? [],
+    its = [],
+    flags = [];
+  let part = false,
+    slow = false;
+  if (words.join(' ') !== m.rest || /[|;&<>()$`*?\n]/.test(m.rest.replace(/'[^']*'|"[^"]*"/g, ''))) return null;
+  for (const w of words) {
+    if (/^--test-name-pattern=|^--testNamePattern=/.test(w)) part = true;
+    else if (/^--test-concurrency=1$/.test(w)) slow = true;
+    else if (/^--test-concurrency=/.test(w)) continue;
+    else if (/^--[\w-]+(=.+)?$/.test(w)) flags.push(w);
+    else if (/^-/.test(w) || !/\.\w+['"]?$/.test(w)) return null;
+    else its.push(w.replace(/^\.\//, ''));
+  }
+  // A flag that takes the next word would make a file of it.
+  if (!its.length || flags.some(f => /^--(import|require|loader|config|test-reporter|project|env-file)$/.test(f)))
+    return null;
+  const quiet = flags.filter(f => /^--(disable-warning=|no-warnings$)/.test(f));
+  return {
+    key: JSON.stringify([at, m.env, m.run, flags.filter(f => !quiet.includes(f)).sort()]),
+    at,
+    first: steps,
+    run: `${m.env}${m.run}`,
+    flags,
+    files: its,
+    part,
+    slow,
+  };
+}
+function gathered(commands) {
+  const groups = new Map(),
+    out = [];
+  for (const c of commands) {
+    const x = files(c);
+    if (!x) out.push({ command: c, from: [c] });
+    else groups.set(x.key, [...(groups.get(x.key) ?? []), { ...x, c }]);
+  }
+  for (const all of groups.values()) {
+    // One test of a file has held when the whole file has. When nobody runs the whole file, it is run as it was written.
+    let own = all.filter(x => !x.part);
+    const parts = all.filter(x => x.part);
+    while (own.length) {
+      const its = new Set(),
+        these = [];
+      for (const x of own)
+        if (!these.length || new Set([...its, ...x.files]).size <= TOGETHER) {
+          these.push(x);
+          for (const f of x.files) its.add(f);
+        }
+      own = own.filter(x => !these.includes(x));
+      for (const x of [...parts])
+        if (x.files.every(f => its.has(f))) {
+          these.push(x);
+          parts.splice(parts.indexOf(x), 1);
+        }
+      const some = pick => [...new Set(these.flatMap(pick))],
+        [{ at, run, c }] = these;
+      out.push({
+        command:
+          these.length === 1
+            ? c
+            : [
+                ...(at ? [at] : []),
+                ...some(x => x.first),
+                [run, ...some(x => x.flags), ...(these.some(x => x.slow) ? ['--test-concurrency=1'] : []), ...its].join(
+                  ' ',
+                ),
+              ].join(' && '),
+        from: these.map(x => x.c),
+      });
+    }
+    for (const x of parts) out.push({ command: x.c, from: [x.c] });
+  }
+  return out;
+}
+/** Whether a check that held says the same of another one: it ran all of its files. */
+export function covers(one, other) {
+  const [a, b] = [files(one), files(other)];
+  return (
+    !!a &&
+    !!b &&
+    !a.part &&
+    a.key === b.key &&
+    b.files.every(f => a.files.includes(f)) &&
+    b.first.every(s => a.first.includes(s))
+  );
 }
 /** That nothing was changed holds for the change it was written for. Kept for the ones after it, it would forbid them all. */
 export const ofTheMoment = command =>
   /\bgit\b[^&|;]*\bdiff\b/.test(command) && /--(?:exit-code|quiet|name-only|check|stat)\b/.test(command);
 export class Build {
   // run(t, by, { command, cwd, why }) shows the command in the thread like any other and resolves with { ok, out }. Without the user's yes, where one is needed, nothing runs.
-  constructor({ dir, run, peek = null, sense = new Sense(), told = null }) {
+  constructor({ dir, run, peek = null, sense = new Sense(), told = null, calm = 0, most = 45 * 60_000 }) {
+    // calm: how long nothing new came in before all of it is tried again, most: how long that can wait at the longest. Without it, all is tried each time.
+    this.calm = calm;
+    this.most = most;
+    this.resting = new Map();
     this.dir = dir;
     this.run = run;
     this.peek = peek;
@@ -258,20 +368,31 @@ export class Build {
     else if (had) this.tried.delete(k);
     return r;
   }
+  /** What held as part of a bigger run on the same code. */
+  within(k, command) {
+    const tree = k.slice(0, k.indexOf(' ') + 1);
+    if (!files(command)) return null;
+    for (const [other, r] of this.tried)
+      if (r.ok && other.startsWith(tree) && covers(other.slice(tree.length), command)) return r;
+    return null;
+  }
   // Tries a list, together where that goes, and says of each how it went. Only when several together do not hold is each tried alone, to see which.
   async *each(t, by, list, cwd, why, quiet = false, on = (_p, _runs) => {}) {
     const left = [],
       marks = new Map();
     for (const p of list) {
       const k = await this.mark(cwd, p.command);
-      if (k && this.tried.has(k)) yield [p, this.tried.get(k)];
+      const had = k && (this.tried.get(k) ?? this.within(k, p.command));
+      if (had) yield [p, had];
       else {
         left.push(p);
         marks.set(p, k);
       }
     }
-    for (const b of bunched([...new Set(left.map(p => p.command))])) {
-      const these = left.filter(p => b.from.includes(p.command));
+    const todo = bunched([...new Set(left.map(p => p.command))]);
+    while (todo.length) {
+      const b = todo.shift(),
+        these = left.filter(p => b.from.includes(p.command));
       if (b.from.length > 1) {
         on(these[0], false);
         const r = await this.try(
@@ -293,6 +414,12 @@ export class Build {
             if (marks.get(p)) this.held(marks.get(p), r);
             yield [p, r];
           }
+          continue;
+        }
+        // One of them does not hold: which half it is in is found sooner than by going through all of them.
+        if (b.from.length > 3) {
+          const half = b.from.length >> 1;
+          todo.unshift(...bunched(b.from.slice(0, half)), ...bunched(b.from.slice(half)));
           continue;
         }
       }
@@ -321,19 +448,16 @@ export class Build {
   // A full build of something older takes minutes, and nobody should wait for it: that is tried right after, when it is in. on: what is being tried now, and whether it runs or still waits for its turn.
   async gate(t, by, { cwd, proof, title, files, home = '', on = (_p, _runs) => {} }) {
     const b = await this.of(cwd),
-      list = [
-        ...(proof ? [{ title, command: proof, own: true }] : []),
-        ...this.near(b, files).filter(p => p.command !== proof && !HEAVY.test(p.command)),
-      ];
-    for await (const [p, r] of this.each(
-      t,
-      by,
-      list,
-      cwd,
-      p => (p.own ? `Does it work: ${title}` : `Does it still work: ${p.title}`),
-      false,
-      on,
-    )) {
+      own = proof ? [{ title, command: proof, own: true }] : [],
+      rest = this.near(b, files).filter(p => p.command !== proof && !HEAVY.test(p.command)),
+      list = [...own, ...rest],
+      say = p => (p.own ? `Does it work: ${title}` : `Does it still work: ${p.title}`),
+      // Its own first: when that does not hold, the others need not be tried.
+      both = async function* (x) {
+        yield* x.each(t, by, own, cwd, say, false, on);
+        yield* x.each(t, by, rest, cwd, say, false, on);
+      };
+    for await (const [p, r] of both(this)) {
       if (!r.ok && !r.off && !p.own && home && home !== cwd) {
         const was = await this.try(t, by, p.command, home, `Did it work before: ${p.title}`, false, true);
         if (!was.ok && !was.off) continue;
@@ -350,7 +474,7 @@ export class Build {
       commit,
       before,
       title: clean(title, 160),
-      files: files.slice(0, 60),
+      files: files.slice(0, FILES),
       who,
       at: new Date().toISOString(),
     });
@@ -371,18 +495,46 @@ export class Build {
     this.save(b);
     return this.settle(t, by, b, root, back);
   }
+  /** Whether something came in since it last held that could have to do with it: the same files, or one it names. */
+  touched(b, p) {
+    const since = [p.held ?? '', p.at ?? ''].sort().at(-1),
+      mine = new Set(p.files);
+    return b.landed.some(
+      l =>
+        l.at >= since &&
+        (l.files.length >= FILES || l.files.some(f => mine.has(f) || p.command.includes(path.basename(f)))),
+    );
+  }
+  // All of it, once nothing new has come in for a while. Several changes in a row are then tried together, and nobody's work waits next to it.
+  rest(t, by, b, root, back) {
+    clearTimeout(this.resting.get(b.key));
+    const left = Date.parse(b.owed) + this.most - Date.now();
+    this.resting.set(
+      b.key,
+      setTimeout(
+        () => {
+          this.resting.delete(b.key);
+          if (!b.owed || t.stopped?.()) return; // stopped by the user: the next thing that comes in asks for it again
+          if (this.active && Date.parse(b.owed) + 2 * this.most > Date.now()) return this.rest(t, by, b, root, back);
+          this.settle(t, by, b, root, back, true);
+        },
+        Math.max(this.calm / 8, Math.min(this.calm, left)),
+      ).unref(),
+    );
+  }
   // One at a time for each project. What comes in while this runs is covered by one more round after it.
-  settle(t, by, b, root, back) {
+  settle(t, by, b, root, back, all = !this.calm) {
     const g = this.going.get(b.key);
     if (g) {
-      Object.assign(g, { again: true, t, by });
+      Object.assign(g, { again: true, t, by, all: g.all || all });
       return g.done;
     }
-    const me = { again: false, t, by };
+    const me = { again: false, t, by, all };
     me.done = (async () => {
       do {
-        me.again = false;
-        await this.round(me.t, me.by, b, root, back).catch(e => console.error('The living version:', e.message));
+        const whole = me.all;
+        Object.assign(me, { again: false, all: !this.calm });
+        await this.round(me.t, me.by, b, root, back, whole).catch(e => console.error('The living version:', e.message));
       } while (me.again);
     })().finally(() => {
       this.going.delete(b.key);
@@ -392,8 +544,8 @@ export class Build {
     this.told?.(b);
     return me.done;
   }
-  async round(t, by, b, root, back) {
-    if (b.refresh && b.root === root) {
+  async round(t, by, b, root, back, all = true) {
+    if (b.refresh && b.root === root && (!all || !this.calm)) {
       const at = await git(root, 'rev-parse', '--short', 'HEAD'),
         r = await this.run(t, by, {
           command: b.refresh,
@@ -411,23 +563,38 @@ export class Build {
       }
     }
     const say = p => `Does it still work: ${p.title}`,
-      fine = b.proofs.filter(p => !['broken', 'gone'].includes(p.state) && !ofTheMoment(p.command)),
+      kept = b.proofs.filter(p => !['broken', 'gone'].includes(p.state) && !ofTheMoment(p.command)),
+      last = b.landed.at(-1)?.at ?? '',
+      fine = all ? kept : kept.filter(p => p.at >= last || this.touched(b, p)),
       off = b.proofs.filter(p => p.state === 'broken'),
       both = async function* (x) {
         yield* x.each(t, by, fine, root, say, true);
         for (const p of off) yield* x.each(t, by, [p], root, say, true);
       };
+    if (this.calm) {
+      if (all) b.owed = '';
+      else if (fine.length < kept.length) {
+        b.owed ||= new Date().toISOString();
+        this.rest(t, by, b, root, back);
+      }
+      this.save(b);
+    }
+    const owed = () => {
+      if (!all || !this.calm) return;
+      b.owed ||= new Date().toISOString();
+      this.save(b);
+    };
     for await (const [p, r] of both(this)) {
       const again = () => this.going.get(b.key)?.again;
-      if (r.off) return;
+      if (r.off) return owed();
       if (r.ok) {
         p.held = new Date().toISOString();
         p.state = 'works';
         this.save(b);
-        if (again()) return;
+        if (again()) return owed();
         continue;
       }
-      if (again()) return;
+      if (again()) return owed();
       if (p.state === 'broken') continue;
       if ((await this.try(t, by, p.command, root, `Once more: ${p.title}`, true)).ok) continue;
       if (await this.nobody(t, by, b, root, p)) {

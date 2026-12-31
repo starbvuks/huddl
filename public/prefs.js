@@ -314,6 +314,12 @@ SECTIONS.keys = () =>
       ],
       ...FIXED,
       ...(S.inApp ? [['Open Huddl from anywhere', 'ctrl+alt+i']] : []),
+      ...(window.huddl
+        ? [
+            ['Open Huddl from anywhere', 'ctrl+alt+h'],
+            ['Full screen', 'f11'],
+          ]
+        : []),
     ].map(
       ([n, k]) =>
         `<div class="srow"><div class="grow"><b>${esc(n)}</b></div>${k

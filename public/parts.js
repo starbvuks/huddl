@@ -47,21 +47,26 @@ const SHELL = [
   [/\bgit\b[^|;&]*\b(merge|rebase|cherry-pick|pull)\b/, 'Bringing it together with the rest'],
   [/\bgit\b[^|;&]*\b(push|fetch)\b/, 'Syncing the work'],
   [/^\s*git\b/, 'Looking at what changed'],
-  [/\b(install|npm ci|pod install)\b/, 'Installing what it needs'],
-  [/\b(build|make|xcodebuild|tsc|webpack|vite build|cargo)\b/, 'Building it'],
-  [/^\s*(curl|wget|http)\b/, 'Trying the address'],
-  [/\b(npm (run )?(start|dev)|serve|vite)\b/, 'Starting it'],
+  [/\b(install|npm(\.cmd)? ci|pod install)\b/, 'Installing what it needs'],
+  [/\b(build|make|xcodebuild|msbuild|tsc|webpack|vite build|cargo)\b/, 'Building it'],
+  [/^\s*(curl|wget|http|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|Test-NetConnection)\b/i, 'Trying the address'],
+  [/\b(npm(\.cmd)? (run )?(start|dev)|serve|vite)\b|^\s*Start-Process\b/, 'Starting it'],
   [/^\s*(rg|grep|find|ls|cat|sed|head|tail|wc|awk|tree|pwd|stat|du)\b/, 'Looking through the files'],
-  [/^\s*(for|while|until|sleep)\b/, 'Waiting for something to finish'],
+  [
+    /^\s*(Get-(ChildItem|Content|Item|Location|FileHash)|Select-String|Test-Path|Resolve-Path|gci|gc|sls|dir|type|findstr)\b/i,
+    'Looking through the files',
+  ],
+  [/^\s*(for|while|until|sleep|Start-Sleep|timeout \/t)\b/i, 'Waiting for something to finish'],
 ];
-const RUNS = /^\s*(?:node|python3?|ruby|bash|sh|zsh|deno|bun|swift)\s+(?:-\S+\s+)*([\w./@-]+\.\w+)/;
+const RUNS =
+  /^\s*(?:(?:node|python3?|py|ruby|bash|sh|zsh|deno|bun|swift)(?:\.exe)?\s+(?:-\S+\s+)*|(?:powershell|pwsh)(?:\.exe)?\s.*?-File\s+|&\s+|(?=\.\\))["']?([\w.:\\/@-]+\.\w+)/i;
 // What a command does, for somebody who does not read commands. Their own reason comes first.
 export function command(title, why) {
   const own = stop(why);
   if (own && own.length <= 110) return own;
   const c = brief(title),
     hit = SHELL.find(([r]) => r.test(c));
-  return hit ? hit[1] : RUNS.test(c) ? `Running ${c.match(RUNS)[1].split('/').pop()}` : 'Running a command';
+  return hit ? hit[1] : RUNS.test(c) ? `Running ${c.match(RUNS)[1].split(/[\\/]/).pop()}` : 'Running a command';
 }
 const last = t => flat(t).split(/[\\/]/).pop() || flat(t),
   NOW = {

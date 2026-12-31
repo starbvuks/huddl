@@ -1,6 +1,6 @@
 // Where a thread works: its folder, the branch and copies made of it, and what of it can be seen in a browser.
 import { existsSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { HOME, WIN, full, shortPath as short } from '../platform.mjs';
 import * as project from '../project.mjs';
@@ -32,6 +32,11 @@ export class Places {
           ? 'That is your whole home folder. Pick one folder in it.'
           : 'That is a whole drive. Pick one folder on it.',
       );
+    if (WIN) {
+      // c:\code and C:\Code are one folder there. It is kept the way Windows writes it, unless it is a link to somewhere else.
+      const as = await realpath(p).catch(() => p);
+      if (as.toLowerCase() === p.toLowerCase()) p = as;
+    }
     return short(p);
   }
   /** The folder a thread works in, as a full path. */
@@ -140,9 +145,13 @@ export class Places {
   }
   /** Which folder every server on this computer runs in, as far as that can be known here. */
   async servers(t) {
-    return WIN ? this.heard(t) : project.serving();
+    if (!WIN) return project.serving();
+    const { folder } = this.rooms.top(t).meta,
+      dirs = folder ? [this.of(t), ...this.copiesOf(t).map(j => j.copy.path)] : [],
+      known = [...(await project.serving(dirs))].filter(x => x[1]);
+    return new Map([...this.heard(t), ...known]);
   }
-  /** On Windows: port to folder, by what the commands said that were run there. */
+  /** On Windows as well: port to folder, by what the commands said that were run there. */
   heard(t) {
     const at = new Map();
     for (const r of this.rooms.family(this.rooms.top(t)))
@@ -177,7 +186,7 @@ export class Places {
     };
   }
 }
-// Elsewhere the system tells which folder a server was started in. On Windows it is what the commands themselves said.
+// Elsewhere the system tells which folder a server was started in. On Windows not always, so what the commands said counts too.
 function portsSaid(t) {
   return [...new Set(t.acts.slice(-80).flatMap(portsOf))].slice(-8);
 }

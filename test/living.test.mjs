@@ -271,6 +271,31 @@ test('what breaks from afar is traced to the change that did it, and goes back t
     0,
   );
 });
+test('right after a change only what it can have to do with is tried again, all of it once it is quiet', async t => {
+  const h = await project(t, { turn: busy });
+  h.build.calm = 250;
+  await h.do('ann', { action: 'live', folder: h.root });
+  await writeFile(path.join(h.base, 'far'), '');
+  const far = `node -e "import('./price.mjs').then(() => process.exit(require('fs').existsSync('${path.join(h.base, 'far')}') ? 0 : 1))"`;
+  for (const [who, f, proof] of [
+    ['ann', 'price.mjs', far],
+    ['bob', 'name.mjs', 'test -f name.mjs'],
+  ]) {
+    await h.do(who, { action: 'add', title: `Change ${f}`, take: true });
+    await h.change(who, f, `export const ${who} = 1;\n`, `Change ${f}`);
+    await h.do(who, { action: 'done', id: h.mine(who).id, result: `Changed ${f} as asked`, proof });
+    if (who === 'ann') continue;
+    const b = await h.build.of(h.root),
+      again = () => h.runs.filter(r => /still work: Change price/.test(r.why ?? r)).length,
+      was = again();
+    await until(() => !h.build.going.size);
+    assert.equal(again(), was, 'nothing to do with it, so not right away');
+    assert.ok(b.owed);
+    await until(() => again() > was);
+    await until(() => !h.build.going.size);
+    assert.equal(b.owed, '');
+  }
+});
 test('a thread that never named a folder still builds in the project its people are changing', async t => {
   const h = await project(t, { folder: false });
   await h.do('ann', { action: 'add', title: 'Something first', take: true });
@@ -1252,7 +1277,7 @@ test('what comes next starts on top of a part that is only being tried, and come
   const first = h.mine('ann'),
     flag = path.join(h.base, 'go');
   await h.change('ann', 'price.mjs', 'export const price = 7;\n', 'Seven');
-  const slow = `while [ ! -f '${flag}' ]; do sleep 0.05; done; ${says('price.mjs', 'm.price === 7')}`;
+  const slow = `while [ -d '${h.base}' ] && [ ! -f '${flag}' ]; do sleep 0.05; done; ${says('price.mjs', 'm.price === 7')}`;
   await h.do('ann', { action: 'done', id: first.id, result: 'The price is seven now', proof: slow });
   assert.equal(h.job(first.id).state, 'check');
   h.work.save(h.main, {

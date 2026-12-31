@@ -1,7 +1,8 @@
 // Conversations are append-only files: one line per event, flushed to disk in the order things happened. A line is
 // on its way to the disk, not necessarily there yet, when the page shows it. Nothing is ever deleted.
-import { mkdir, readdir, readFile, appendFile, cp, rm, writeFile, rename } from 'node:fs/promises';
+import { mkdir, readdir, readFile, appendFile, cp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { patient, swap } from './platform.mjs';
 const KEEP_BACKUPS = 14;
 export class Store {
   constructor(root) {
@@ -37,7 +38,7 @@ export class Store {
   }
   append(id, event) {
     const q = (this.queues.get(id) ?? Promise.resolve())
-      .then(() => appendFile(this.file(id), `${JSON.stringify(event)}\n`, { flush: true }))
+      .then(() => patient(() => appendFile(this.file(id), `${JSON.stringify(event)}\n`, { flush: true })))
       .catch(e => this.onError(e));
     this.queues.set(id, q);
     return q;
@@ -60,7 +61,7 @@ export class Store {
     const f = path.join(this.root, 'settings.json');
     if (!value) return JSON.parse(await readFile(f, 'utf8').catch(() => 'null'));
     await writeFile(`${f}.new`, JSON.stringify(value, null, 2), { flush: true });
-    await rename(`${f}.new`, f);
+    await swap(`${f}.new`, f);
   }
 }
 // Conversations from the first room (one file per topic). Read only: the originals stay where they are.

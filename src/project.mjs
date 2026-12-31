@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
+import { homesOf, portsIn } from './listening.mjs';
 import { giveHelper, isHelper, withHelper } from './mirror.mjs';
 import { LINUX, WIN } from './platform.mjs';
 const run = (cmd, args, { ok = [0], cwd, env = {} } = {}) =>
@@ -418,8 +419,8 @@ export async function request(dir, { title, text = '', draft = false }) {
 /* ---------- what is running ---------- */
 const LSOF = LINUX ? 'lsof' : '/usr/sbin/lsof';
 const listening = async () => {
-  // port: process, on a Mac
-  if (WIN) return new Map();
+  // port: process
+  if (WIN) return portsIn(await run('netstat.exe', ['-ano']).catch(() => ''));
   const by = new Map();
   let pid;
   for (const l of (await run(LSOF, ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fpn'], { ok: [0, 1] }).catch(() => '')).split(
@@ -432,7 +433,8 @@ const listening = async () => {
     }
   return by;
 };
-const homes = async pids => {
+const homes = async (pids, dirs) => {
+  if (WIN) return homesOf(pids, dirs);
   const at = new Map();
   let pid;
   if (pids.length)
@@ -443,18 +445,23 @@ const homes = async pids => {
       else if (l[0] === 'n') at.set(pid, l.slice(1));
   return at;
 };
+const placed = async dirs => {
+  const ports = await listening(),
+    at = await homes([...new Set(ports.values())], dirs);
+  return new Map([...ports].map(([port, pid]) => [port, at.get(pid) ?? '']));
+};
 // Which folder each program that answers on this Mac was started in: port: folder. Asked again at most every two seconds.
+// On a PC it has to be known which folders are meant.
 let served = null;
-export const serving = () =>
-  served && Date.now() - served.at < 2000
-    ? served.map
-    : (served = {
-        at: Date.now(),
-        map: listening().then(async ports => {
-          const at = await homes([...new Set(ports.values())]);
-          return new Map([...ports].map(([port, pid]) => [port, at.get(pid) ?? '']));
-        }),
-      }).map;
+export const serving = (dirs = []) =>
+  WIN
+    ? placed(dirs)
+    : served && Date.now() - served.at < 2000
+      ? served.map
+      : (served = {
+          at: Date.now(),
+          map: placed(),
+        }).map;
 const MARKS = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 // A title as it is read, not as it is written in the page.
 const worded = s =>
@@ -500,7 +507,7 @@ export const webAt = async port => {
 const LISTING = /^(Directory listing for|Index of) /;
 export async function running(dirs, said = [], mine = []) {
   const ports = await listening(),
-    at = await homes([...new Set(ports.values())]),
+    at = await homes([...new Set(ports.values())], dirs),
     want = new Set(said);
   for (const [port, pid] of ports) if (dirs.some(d => inside(d, at.get(pid) ?? ''))) want.add(port);
   const got = await Promise.all(
@@ -516,7 +523,7 @@ export async function running(dirs, said = [], mine = []) {
 /** Everything that answers from one of these folders: `{ url, port, title, dir }`. A server that is no web page has no title. */
 export async function servers(dirs, said = [], mine = []) {
   const ports = await listening(),
-    at = await homes([...new Set(ports.values())]),
+    at = await homes([...new Set(ports.values())], dirs),
     near = [...dirs].sort((a, b) => b.length - a.length),
     here = new Map(said.map(p => [p, dirs[0]]));
   for (const [port, pid] of ports) {
@@ -598,7 +605,7 @@ const blob = (dir, rev, f) =>
     execFile(
       'git',
       ['-C', dir, 'show', `${rev}:./${f}`],
-      { maxBuffer: 30e6, timeout: 10_000, encoding: 'buffer' },
+      { maxBuffer: 30e6, timeout: 10_000, encoding: 'buffer', windowsHide: true },
       (e, out) => ok(e ? null : out),
     ),
   );

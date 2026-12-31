@@ -3,13 +3,13 @@
 // Nothing runs while nobody looks: the picture is only read while a page shows it, and what reads it ends soon after. A device that was on already is used and left on; only one Huddl started itself is shut down again, once nobody has needed it for a while.
 import { EventEmitter } from 'node:events';
 import { watch } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Android, sdk } from './devices/android.mjs';
 import { piece } from './devices/helper.mjs';
 import { Ios, infoOf, running, simctl } from './devices/ios.mjs';
 import { builds, isOf, made, ownerOf } from './devices/project.mjs';
-import { HOME, full, run } from './platform.mjs';
+import { HOME, full, run, swap } from './platform.mjs';
 
 const SAID = 9, // a piece of the stream that is words for the page, not a picture
   FRESH = 1500,
@@ -70,11 +70,13 @@ export class Devices extends EventEmitter {
     if (Object.keys(this.ours).length) this.arm();
   }
   save() {
-    this.saving = (this.saving ?? Promise.resolve()).then(async () => {
-      await mkdir(this.data, { recursive: true });
-      await writeFile(`${this.file}.new`, JSON.stringify({ ours: this.ours, kept: this.kept }));
-      await rename(`${this.file}.new`, this.file);
-    });
+    this.saving = (this.saving ?? Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        await mkdir(this.data, { recursive: true });
+        await writeFile(`${this.file}.new`, JSON.stringify({ ours: this.ours, kept: this.kept }));
+        await swap(`${this.file}.new`, this.file);
+      });
     return this.saving.catch(e => console.error('Devices could not be saved:', e.message));
   }
 

@@ -2,13 +2,13 @@
 // Everything stays inside those folders. Links are followed before looking (src/open.mjs), so one that points out of the project does not lead there.
 import { createHash } from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
-import { copyFile, cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import path from 'node:path';
 import * as opened from './open.mjs';
 import * as project from './project.mjs';
 import { checkOf } from './proof.mjs';
-import { HOME } from './platform.mjs';
+import { HOME, swap } from './platform.mjs';
 import { problemsIn } from './problems.mjs';
 import { cleanName, secretish } from '../public/ide-core.js';
 
@@ -171,7 +171,7 @@ export class Ide {
     if (b && b.ino !== a.ino) throw err(`There is already something called ${name}.`);
     if ((goal + path.sep).startsWith(from + path.sep) && goal !== from) throw err('A folder cannot go into itself.');
     await mkdir(path.dirname(goal), { recursive: true });
-    await rename(from, goal);
+    await swap(from, goal);
     project.forget(at.dir);
     this.told(t, at, `The user renamed ${p} to ${name}.`);
     return { path: name };
@@ -187,7 +187,7 @@ export class Ide {
     await this.empty(bin);
     const to = path.join(box, 'it');
     try {
-      await rename(from, to);
+      await swap(from, to);
     } catch (e) {
       if (e.code !== 'EXDEV') throw e;
       await cp(from, to, { recursive: true });
@@ -207,7 +207,7 @@ export class Ide {
     const to = await opened.at(at.dir, was.path, true);
     if (await stat(to).catch(() => null)) throw err('There is a file with that name again.');
     await mkdir(path.dirname(to), { recursive: true });
-    await rename(path.join(box, 'it'), to).catch(async e => {
+    await swap(path.join(box, 'it'), to).catch(async e => {
       if (e.code !== 'EXDEV') throw e;
       await cp(path.join(box, 'it'), to, { recursive: true });
     });

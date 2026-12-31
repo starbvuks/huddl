@@ -165,10 +165,26 @@ const TAKEN = {
   'mod+tab': 'the system',
   'ctrl+alt+i': 'opening Huddl from anywhere',
 };
+// And those of the window of the Windows app.
+const TAKEN_PC = {
+  f5: 'Reload',
+  f11: 'Full screen',
+  'mod+y': 'Redo',
+  'mod+shift+v': 'Paste',
+  'mod+shift+i': 'the tools for developers',
+  'mod+alt+h': 'opening Huddl from anywhere',
+};
+/** What a key does in the terminal on a PC: Ctrl+C copies while something is selected, and stops a program otherwise. */
+export const clipKey = (e, pc, selected) => {
+  if (!pc || !e.ctrlKey || e.altKey || e.metaKey) return '';
+  const k = e.key.toLowerCase();
+  return k === 'v' ? 'paste' : k === 'c' && selected ? 'copy' : '';
+};
 export function refuse(s, pc) {
   const k = norm(s, pc);
   if (!k) return 'That key cannot be used.';
-  if (TAKEN[k]) return `That is for ${TAKEN[k]}.`;
+  const taken = TAKEN[k] ?? (pc && TAKEN_PC[k]);
+  if (taken) return `That is for ${taken}.`;
   const l = k.split('+'),
     last = l.at(-1);
   if (!/^f\d/.test(last) && !l.includes('mod') && !l.includes('ctrl') && !(l.includes('alt') && !pc && last.length > 1))

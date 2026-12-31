@@ -1048,7 +1048,7 @@ export const PAGES = [
             words: 'privacy preview',
           }),
           yes('ring.badge', 'Number on the Dock icon', 'How many threads wait for you', {
-            app: 'mac',
+            app: true,
             words: 'badge count',
           }),
         ],

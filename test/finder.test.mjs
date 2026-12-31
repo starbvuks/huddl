@@ -56,6 +56,19 @@ before(() => {
 after(() => rmSync(home, { recursive: true, force: true }));
 
 describe('what lies where', () => {
+  test('on a whole drive, what programs brought along is not a project', async () => {
+    const d = path.join(home, 'Desktop', 'drive');
+    put('Desktop/drive/tools/nginx/html/index.html');
+    put('Desktop/drive/tools/zstd/zstd.sln');
+    git('Desktop/drive/tools/own');
+    put('Desktop/drive/julia-1.10/base/x.csproj');
+    put('Desktop/drive/stuff/index.html');
+    put('Desktop/drive/work/client/package.json', '{}');
+    const names = got => got.projects.map(p => path.basename(p.path)).sort();
+    assert.deepEqual(names(await look([d], { drives: [d] })), ['client', 'own']);
+    assert.ok(names(await look([d])).includes('html'));
+    rmSync(d, { recursive: true, force: true });
+  });
   test('projects of every kind are found, and nothing that programs keep for themselves', async () => {
     const { projects, folders, end } = await look(),
       by = Object.fromEntries(projects.map(p => [path.relative(home, p.path).replaceAll('\\', '/'), p]));

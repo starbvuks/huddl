@@ -1,8 +1,9 @@
 // The terminal under the chat. It is the user's own: nothing in it is saved, and nobody else sees it unless it is handed to them.
-import { S, $, esc, ui, ib, api, note, store, setHtml, groupOf, node } from './core.js';
+import { PC, S, $, esc, ui, ib, api, note, store, setHtml, groupOf, node } from './core.js';
 import { pick } from './panel.js';
 import { forUs } from './comfort.js';
 import { look } from './core.js';
+import { clipKey } from './keymap.js';
 import { ANSI } from './themes.js';
 const at = () => groupOf(S.cur)?.id ?? S.cur?.id,
   box = () => $('shell'),
@@ -80,7 +81,17 @@ async function put(s) {
   const t = { ...s, term, fit, el, late: [] };
   terms.set(s.id, t);
   term.onData(typer(s.id));
-  term.attachCustomKeyEventHandler(e => !forUs(e));
+  term.attachCustomKeyEventHandler(e => {
+    const does = clipKey(e, PC, term.hasSelection());
+    // Pasting is left to the browser. After a copy the same keys stop a program again.
+    if (does === 'copy' && e.type === 'keydown') {
+      e.preventDefault();
+      e.stopPropagation();
+      navigator.clipboard.writeText(term.getSelection()).catch(() => note('That could not be copied.'));
+      term.clearSelection();
+    }
+    return !does && !forUs(e);
+  });
   let told = '';
   term.onResize(({ cols, rows }) => {
     if (told !== (told = `${cols}x${rows}`)) post(of, { do: 'size', id: s.id, cols, rows }).catch(() => {});

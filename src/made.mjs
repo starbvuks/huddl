@@ -322,13 +322,14 @@ export class Made {
   }
   async show(f, show) {
     const how = show || !SORT.has(path.extname(f).slice(1).toLowerCase());
+    // Explorer reads what comes after /select, in its own way: the quotes go around the path only.
     const [cmd, args] = WIN
-      ? ['explorer.exe', how ? [`/select,${f}`] : [f]]
+      ? ['explorer.exe', [how ? `/select,"${f}"` : `"${f}"`]]
       : LINUX
         ? ['xdg-open', [how ? path.dirname(f) : f]]
         : ['open', how ? ['-R', f] : [f]];
     await new Promise((ok, no) => {
-      const c = spawn(cmd, args, { stdio: 'ignore', windowsHide: false });
+      const c = spawn(cmd, args, { stdio: 'ignore', windowsHide: false, windowsVerbatimArguments: true });
       c.on('error', no);
       c.on('close', code => (code && !WIN ? no(new Error('No app here opens that kind of file.')) : ok()));
     });

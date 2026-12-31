@@ -4,11 +4,14 @@ const {
   BrowserWindow,
   Menu,
   Tray,
+  clipboard,
   dialog,
+  globalShortcut,
   ipcMain,
   nativeImage,
   net,
   powerSaveBlocker,
+  screen,
   session,
   shell,
 } = require('electron');
@@ -16,7 +19,8 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs'),
   http = require('node:http'),
   path = require('node:path');
-const { Updates } = require('./update.cjs');
+const { Updates } = require('./update.cjs'),
+  { again, keyOf, menuOf, placed, scaled, waiting } = require('./habits.cjs');
 
 const PORT = +(process.env.IDEA_ROOM_PORT || 4749),
   URL_ = `http://127.0.0.1:${PORT}/`,
@@ -34,7 +38,9 @@ let win = null,
   quitting = false,
   tries = 0,
   awake = null,
-  busy = 0;
+  busy = 0,
+  count = 0, // threads that wait for the person
+  mark = null; // and the number of them, as a picture
 // Where new versions come from. build.mjs writes update.json, and without it there is no updating.
 const from = (() => {
   try {
@@ -222,6 +228,7 @@ async function begin() {
   tray = new Tray(nativeImage.createFromPath(art).resize({ width: 32, height: 32 }));
   tray.setToolTip('Huddl');
   tray.on('click', open);
+  if (process.platform === 'win32') globalShortcut.register('Control+Alt+H', open);
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Open Huddl', click: open },
@@ -256,7 +263,10 @@ function window_(hidden) {
   win = new BrowserWindow({
     width: 1360,
     height: 860,
-    ...was.at,
+    ...placed(
+      was.at,
+      screen.getAllDisplays().map(d => d.workArea),
+    ),
     minWidth: 420,
     minHeight: 480,
     show: false,
@@ -277,9 +287,18 @@ function window_(hidden) {
   wc.setUserAgent(`${wc.getUserAgent()} HuddlPC`);
   win.once('ready-to-show', () => {
     if (process.env.HUDDL_HIDDEN) return app.dock?.hide();
-    if (hidden) return; // it was only in the corner when the update went in, so it comes back there
+    // It was only in the corner when the update went in, so it comes back there.
+    if (hidden) {
+      if (was.max) win.once('show', () => win.maximize());
+      return;
+    }
     if (was.max) win.maximize();
     win.show();
+  });
+  const may = again();
+  wc.on('render-process-gone', (_e, d) => {
+    if (d.reason === 'clean-exit' || quitting || !may()) return;
+    setTimeout(() => win?.reload(), 500);
   });
   // Only the room itself is ever shown here. Links open in the usual browser.
   const out = url => {
@@ -296,45 +315,39 @@ function window_(hidden) {
     }
   });
   wc.on('before-input-event', (e, i) => {
-    if (i.type !== 'keyDown' || !i.control || i.alt) return;
-    const k = i.key.toLowerCase(),
-      zoom = d => {
-        e.preventDefault();
-        wc.setZoomLevel(d ? Math.max(-3, Math.min(4, wc.getZoomLevel() + d)) : 0);
-      };
-    if (k === 'r') {
-      e.preventDefault();
-      wc.reload();
-    } else if (k === '=' || k === '+') zoom(0.5);
-    else if (k === '-') zoom(-0.5);
-    else if (k === '0') zoom(0);
-    else if (k === 'i' && i.shift) wc.toggleDevTools();
+    const how = keyOf(i);
+    if (!how) return;
+    e.preventDefault();
+    if (how === 'full') win.setFullScreen(!win.isFullScreen());
+    else if (how === 'reload') wc.reload();
+    else if (how === 'tools') wc.toggleDevTools();
+    // What is open large takes it first, then the whole app.
+    else
+      wc.executeJavaScript(`window.huddlZoom?.(${{ in: 1, out: -1, normal: 0 }[how]}) === true`)
+        .catch(() => false)
+        .then(done => done || wc.setZoomLevel(scaled(wc.getZoomLevel(), how)));
   });
   // Words can be right-clicked like anywhere else.
   wc.on('context-menu', (_e, p) => {
-    const t = [
-      ...p.dictionarySuggestions.slice(0, 4).map(w => ({ label: w, click: () => wc.replaceMisspelling(w) })),
-      ...(p.dictionarySuggestions.length ? [{ type: 'separator' }] : []),
-      ...(p.isEditable
-        ? [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }]
-        : p.selectionText
-          ? [{ role: 'copy' }]
-          : []),
-    ];
+    const t = menuOf(p, wc, { copy: s => clipboard.writeText(s), home: URL_ });
     if (t.length) Menu.buildFromTemplate(t).popup({ window: win });
   });
   const keep = () => {
     try {
-      fs.writeFileSync(spot, JSON.stringify({ at: win.getNormalBounds(), max: win.isMaximized(), light: win.light }));
+      fs.writeFileSync(
+        spot,
+        JSON.stringify({ at: win.getNormalBounds(), max: win.isMaximized(), light: win.light, told: was.told }),
+      );
     } catch {}
   };
   win.on('close', e => {
+    const first = !quitting && !was.told; // it is said once, not after every start
+    if (first) was.told = true;
     keep();
     if (quitting) return;
     e.preventDefault();
     win.hide();
-    if (!was.told) {
-      was.told = true;
+    if (first) {
       tray?.displayBalloon?.({
         title: 'Huddl keeps going',
         content: 'Conversations carry on. Open or quit it from the icon down here.',
@@ -345,6 +358,19 @@ function window_(hidden) {
     win = null;
   });
   win.on('focus', () => win.flashFrame(false));
+  win.on('show', () => number()); // a window that was hidden comes back with a bare icon
+  // Windows shuts down or signs out and does not wait for long: the room writes down what it has.
+  win.on('session-end', () => {
+    quitting = true;
+    try {
+      server?.send('quit');
+    } catch {}
+  });
+}
+// How many threads wait, on the icon in the taskbar and the one in the corner.
+function number() {
+  tray?.setToolTip(['Huddl', waiting(count)].filter(Boolean).join(': '));
+  if (process.platform === 'win32') win?.setOverlayIcon(mark, waiting(count));
 }
 function open() {
   if (!win) return;
@@ -471,3 +497,14 @@ ipcMain.on('theme', (_e, d) => {
   if (process.platform !== 'darwin') win.setTitleBarOverlay(buttons(!d.dark));
 });
 ipcMain.on('top', (_e, d) => win?.setAlwaysOnTop(d.on));
+ipcMain.on('front', e => ours(e) && open());
+ipcMain.on('reload', e => ours(e) && win?.reload());
+ipcMain.on('shut', e => ours(e) && win?.close());
+ipcMain.on('badge', (e, d) => {
+  if (!ours(e) || !win) return;
+  const more = d.n > count;
+  count = d.n;
+  mark = d.n && /^data:image\/png;/.test(d.icon) ? nativeImage.createFromDataURL(d.icon) : null;
+  number();
+  if (more && win.isVisible() && !win.isFocused()) win.flashFrame(true);
+});

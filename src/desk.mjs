@@ -5,7 +5,20 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { beside, isShared, whoCalls } from './holders.mjs';
-import { HOME, WIN, WORK, end, placeOf, shell, shortPath as short, words, yields } from './platform.mjs';
+import {
+  HOME,
+  WIN,
+  WORK,
+  end,
+  patient,
+  placeOf,
+  shell,
+  shortPath as short,
+  upToDate,
+  words,
+  yields,
+  keepPlace,
+} from './platform.mjs';
 import { Cua, DEJA, Neo, sh } from './programs.mjs';
 import { NOTE } from './quiet.mjs';
 import { SECRET, redact } from './redact.mjs';
@@ -152,7 +165,7 @@ export class Desk {
     ]);
     if (!got.length) throw new Error(wrong.join('\n') || 'Say what to share: links, files or pictures.');
     t.attach(by, { links, files });
-    return `These go with your message:\n${got.map(x => `- ${x}`).join('\n')}${wrong.length ? `\nThese did not work:\n${wrong.map(x => `- ${x}`).join('\n')}` : ''}\nNow write the message, and say what you want them to see in it.`;
+    return `These go with your message:\n${got.map(x => `- ${x}`).join('\n')}${wrong.length ? `\nThese did not work:\n${wrong.map(x => `- ${words(x)}`).join('\n')}` : ''}\nNow write the message, and say what you want them to see in it.`;
   }
   async plain(t, by, name, a) {
     if (name === 'hands') return this.hands.tool(t, by, a);
@@ -281,7 +294,8 @@ export class Desk {
     if (!t?.seat(who.seat)) return { status: 404 };
     if (body.id === undefined) return { status: 202 };
     const ok = result => ({ status: 200, body: { jsonrpc: '2.0', id: body.id, result } }),
-      say = (text, isError = false) => ok({ content: [{ type: 'text', text }], ...(isError ? { isError } : {}) });
+      say = (text, isError = false) =>
+        ok({ content: [{ type: 'text', text: isError ? words(text) : text }], ...(isError ? { isError } : {}) });
     if (body.method === 'initialize')
       return ok({
         protocolVersion: body.params?.protocolVersion ?? '2025-06-18',
@@ -574,7 +588,7 @@ export class Desk {
         ? { isError: true, content: [{ type: 'text', text: 'It was stopped before it began.' }] }
         : await job.go(job);
     } catch (e) {
-      r = { isError: true, content: [{ type: 'text', text: e.message }] };
+      r = { isError: true, content: [{ type: 'text', text: words(e.message) }] };
     } finally {
       clearTimeout(limit);
       back();
@@ -704,6 +718,7 @@ export class Desk {
   /* ---------- doing it ---------- */
   async run(command, cwd, job, act, t, screen) {
     if (screen === 'away' && this.quiet?.child && !(await this.quiet.away())) throw new Error(HERE);
+    await upToDate();
     return new Promise(resolve => {
       const [prog, args] = shell(command),
         child = yields(
@@ -723,6 +738,7 @@ export class Desk {
           }),
           WORK,
         );
+      keepPlace(child, cwd);
       const seen = screen ? this.quiet?.show(child.pid) : null,
         hidden = this.quiet?.watch(child.pid);
       let out = '',
@@ -756,7 +772,7 @@ export class Desk {
         ended = true;
         clearTimeout(timer);
         seen?.();
-        const note = hidden?.() ? `\n\n${NOTE}` : '';
+        const note = hidden?.() ? `\n\n${words(NOTE)}` : '';
         const text = out.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').trim();
         resolve({
           isError: code !== 0,
@@ -776,7 +792,7 @@ export class Desk {
     await mkdir(dir, { recursive: true });
     if (was !== null) await writeFile(path.join(dir, 'before'), was);
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, next);
+    await patient(() => writeFile(file, next));
     return {
       keep: { after256: hash(Buffer.from(next)) },
       content: [{ type: 'text', text: `${was === null ? 'Created' : 'Changed'} ${short(file)}.` }],

@@ -1,10 +1,11 @@
 // When two people build in the same project at once, each gets their own copy of the code (a Git worktree on its own branch). Once checked, it is brought into the thread's folder. Nothing is ever pushed.
 import { execFile, spawn } from 'node:child_process';
 import { constants, existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, readFile, realpath, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, realpath, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { HOME, WIN } from './platform.mjs';
+import { leftIn } from './listening.mjs';
+import { HOME, WIN, run as go, swap, tasks } from './platform.mjs';
 const git = (dir, ...args) => gitIn({}, dir, ...args),
   gitIn = (env, dir, ...args) =>
     new Promise((ok, no) =>
@@ -102,7 +103,7 @@ async function haul(from, to) {
         e => (e && !(e.code > 0 && e.code < 8) ? no(e) : yes()),
       ),
     );
-    await rename(at, to);
+    await swap(at, to);
     return true;
   } catch {
     // under 8 is robocopy's way of saying it went well
@@ -548,7 +549,7 @@ export class Copies {
   async clear(dir) {
     const gone = path.join(this.home, `.gone-${crypto.randomUUID().slice(0, 8)}`);
     if (
-      !(await rename(dir, gone).then(
+      !(await swap(dir, gone).then(
         () => true,
         () => false,
       ))
@@ -559,7 +560,12 @@ export class Copies {
   }
   // A server somebody started in a copy and left behind goes with the copy. Only what has no parent any more, and only in there.
   async hush(dir) {
-    if (WIN) return 0;
+    if (WIN) {
+      const left = leftIn(dir, await tasks().catch(() => []));
+      for (const pid of left)
+        await go('taskkill.exe', ['/pid', String(pid), '/T', '/F'], { timeout: 5000 }).catch(() => {});
+      return left.length;
+    }
     const real = await realpath(dir).catch(() => dir),
       run = (c, a) =>
         new Promise(ok => execFile(c, a, { maxBuffer: 1 << 24, timeout: 5000 }, (_e, out) => ok(out ?? '')));

@@ -2,10 +2,10 @@
 // Never a picture out of the user's own browser or of another app: what a model looked at there only says which page of the project it was, and Huddl looks at that page itself, signed in nowhere.
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { HOME } from './platform.mjs';
+import { HOME, swap } from './platform.mjs';
 import { soul } from './rooms.mjs';
 import { kindOf } from './files.mjs';
 import { DRAWN, named, nameOf, svgOf } from './made.mjs';
@@ -33,7 +33,9 @@ const LOCAL = '(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|\\[::1?\\])',
   full = p => path.resolve(HOME, String(p ?? '').replace(/^~(?=[\\/]|$)/, HOME)),
   sha = b => createHash('sha256').update(b).digest('hex').slice(0, 24);
 const run = (cmd, args) =>
-  new Promise((yes, no) => execFile(cmd, args, { timeout: 20_000 }, (e, out) => (e ? no(e) : yes(String(out)))));
+  new Promise((yes, no) =>
+    execFile(cmd, args, { timeout: 20_000, windowsHide: true }, (e, out) => (e ? no(e) : yes(String(out)))),
+  );
 
 /* ---------- what counts as the same thing ---------- */
 const HIDE = /token|secret|passw|session|auth|api_?key|^(key|code|sig|signature|state)$/i;
@@ -1141,7 +1143,7 @@ const NOTHING =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:";
 const save = async (f, b) => {
   await writeFile(`${f}.new`, b);
-  await rename(`${f}.new`, f);
+  await swap(`${f}.new`, f);
 };
 const box = svg => {
   const v = svg.match(/viewBox=["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i),
@@ -1210,7 +1212,7 @@ const listed = (root, which) =>
     execFile(
       'git',
       ['-C', root, 'ls-files', '-co', '--exclude-standard', '-z', '--', ...which],
-      { maxBuffer: 4e6, timeout: 5000 },
+      { windowsHide: true, maxBuffer: 4e6, timeout: 5000 },
       (e, o) => ok(e ? [] : o.split('\0').filter(Boolean).slice(0, 3000)),
     ),
   );

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { deviceStep } from './devices/tool.mjs';
 import { diffOf } from './diff.mjs';
 import { looks } from './looks.mjs';
-import { edited, inside } from './native.mjs';
+import { edited, endsLike, inside, plainEnds } from './native.mjs';
 import { HOME, placeOf, shortPath as short } from './platform.mjs';
 import { SECRET, redact } from './redact.mjs';
 import { ITSELF, aimsHere, fileRisks, reach, risks } from './risks.mjs';
@@ -38,6 +38,10 @@ export const blank = (t, by, why) => ({
   warn: [],
   state: 'waiting',
 });
+// Line by line, without counting how the lines end.
+const shown = (was, next) =>
+  diffOf(plainEnds(was), plainEnds(next)) ||
+  (was !== next && plainEnds(was) === plainEnds(next) ? '(only how the lines end)' : '(only a picture or other data)');
 const changedLines = diff => ({
   plus: (diff.match(/^\+(?!\+\+)/gm) ?? []).length,
   minus: (diff.match(/^-(?!--)/gm) ?? []).length,
@@ -110,20 +114,21 @@ const STEPS = {
     };
   },
   write_file: (desk, asked) =>
-    changeFile(desk, asked, () => {
+    changeFile(desk, asked, was => {
       const { content } = asked.a;
       if (typeof content !== 'string' || content.length > 1e6) throw new Error('Give the whole content, up to 1 MB.');
-      return content;
+      return endsLike(content, was?.toString() ?? '');
     }),
   edit_file: (desk, asked) =>
     changeFile(desk, asked, (was, file) => {
       if (was === null) throw new Error(`There is no file ${short(file)}.`);
       const text = was.toString(),
-        old = need(asked.a.old, 'which text to replace'),
+        said = need(asked.a.old, 'which text to replace'),
+        old = text.includes(said) ? said : endsLike(said, text),
         at = text.indexOf(old);
       if (at < 0) throw new Error('That text is not in the file.');
       if (text.indexOf(old, at + 1) >= 0) throw new Error('That text appears more than once. Include more around it.');
-      return text.slice(0, at) + String(asked.a.new ?? '') + text.slice(at + old.length);
+      return text.slice(0, at) + endsLike(String(asked.a.new ?? ''), text) + text.slice(at + old.length);
     }),
   async picture(desk, { t, by, a, act }) {
     const prompt = need(a.prompt, 'what the picture shows', 4000);
@@ -217,7 +222,7 @@ async function changeFile(desk, { t, by, a, act }, nextOf) {
   const was = info ? await readFile(file) : null,
     next = nextOf(was, file);
   if (was?.toString() === next) return { text: 'The file already says exactly that.' };
-  const diff = diffOf(was?.toString() ?? '', next) || '(only a picture or other data)',
+  const diff = shown(was?.toString() ?? '', next),
     warn = fileRisks(desk, t, file);
   if (!t.meta.side) desk.work?.hold(t, by, file);
   return {
@@ -348,7 +353,7 @@ async function ownChanges(desk, t, by, q, act) {
     }
     files.push({ file, was });
     for (const w of fileRisks(desk, t, file)) warn.add(w);
-    const diff = (next !== null ? diffOf(before, next) : c.diff) || '(only a picture or other data)';
+    const diff = next !== null ? shown(before, next) : c.diff || '(only a picture or other data)';
     detail += `${q.changes.length > 1 ? `@@ ${short(file)}\n` : ''}${diff}\n`;
   }
   if (!files.length) return { no: 'There was nothing to change.' };

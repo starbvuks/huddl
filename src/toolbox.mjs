@@ -4,6 +4,7 @@
 import { TEXT as ABOUT_DEVICES } from './devices/tool.mjs';
 import { NAMES } from '../public/tones.js';
 import { existsSync } from 'node:fs';
+import { shellNote } from './platform.mjs';
 import { DEJA, NOT_FOR_THEM } from './programs.mjs';
 
 const why = { type: 'string', description: 'One short sentence for the user: what this is for.' },
@@ -404,15 +405,18 @@ export async function handTools(desk, t) {
   return [
     tool(
       'run_command',
-      `Run a shell command on the user's Mac. ${asks} One command per call, in the folder it belongs to. Do not use it to read files you can open yourself.`,
+      `Run a shell command on the user's Mac. ${asks} One command per call, in the folder it belongs to. Do not use it to read files you can open yourself.${shellNote()}`,
       {
         command: str('The exact zsh command.'),
-        screen: {
-          type: 'string',
-          enum: ['asked', 'away'],
-          description:
-            'Leave this out: windows it opens then stay off the screen, because the user is working there. asked: the user asked to see this on their screen now. away: it only works with a real window, and runs only when nobody is at the Mac.',
-        },
+        // Only a Mac can keep the windows of a program off the screen.
+        ...(process.platform === 'darwin' && {
+          screen: {
+            type: 'string',
+            enum: ['asked', 'away'],
+            description:
+              'Leave this out: windows it opens then stay off the screen, because the user is working there. asked: the user asked to see this on their screen now. away: it only works with a real window, and runs only when nobody is at the Mac.',
+          },
+        }),
         folder: str(
           'Where to run it, like ~/Documents/code/app. The folder of this thread if it has one and you leave this out.',
         ),

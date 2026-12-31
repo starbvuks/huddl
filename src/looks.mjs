@@ -1,9 +1,18 @@
 // Does a command only look? Then it needs no yes. Anything this cannot read for certain counts as doing something.
+import { WIN } from './platform.mjs';
 const PLAIN = new Set(
   'pwd ls cat head tail wc grep egrep fgrep stat du df echo printf which basename dirname realpath readlink uname whoami cut tr nl diff cmp comm jq true false test [ cd sw_vers md5 shasum sha256sum Get-ChildItem Get-Content Select-String Get-Location Test-Path Resolve-Path'.split(
     ' ',
   ),
 );
+// PowerShell does not care how a name is written, and has short ones for the usual things.
+const PC = new Set(
+  'get-childitem gci dir get-content gc type get-item gi select-string sls findstr get-location gl test-path resolve-path split-path get-command gcm get-process gps get-service get-date get-filehash get-member select-object select sort-object measure-object measure group-object compare-object where-object format-table ft format-list fl format-wide out-string write-output write-host where.exe hostname.exe whoami.exe'.split(
+    ' ',
+  ),
+);
+// What Windows reads in another way than a Mac: a \\ ends nothing, curly quotes are quotes, braces hold code. A name that begins with \\\\ is another computer, and env: holds keys.
+const ODD = /\\[\s;|&]|[\u2018-\u201f]|(^|[\s'"=,])(\\\\|\/\/)[\w.?]|\b(env|cert|variable|function):/i;
 const GIT = new Set(
   'status log diff show rev-parse ls-files ls-tree blame describe shortlog cat-file merge-base'.split(' '),
 );
@@ -55,10 +64,16 @@ const ONLY = {
     );
   },
 };
-export function looks(command) {
-  const s = String(command).replace(/\s(?:[12&]?>{1,2}\s*\/dev\/null|2>&1)(?=\s|$|[;|&])/g, ' '),
+export function looks(command, win = WIN) {
+  const s = String(command).replace(
+      win
+        ? /\s(?:[12&*]?>{1,2}\s*(?:\/dev\/null|\$null)|2>&1)(?=\s|$|[;|&])/gi
+        : /\s(?:[12&]?>{1,2}\s*\/dev\/null|2>&1)(?=\s|$|[;|&])/g,
+      ' ',
+    ),
     parts = [[]];
   let word = null;
+  if (win && ODD.test(s)) return false;
   if (/\\['"\n\r]|\$['"({]|`|\r/.test(s)) return false;
   const end = () => {
     if (word !== null) parts.at(-1).push(word);
@@ -72,7 +87,7 @@ export function looks(command) {
       word = (word ?? '') + s.slice(i + 1, to);
       i = to;
     } else if (c === '\\') {
-      word = (word ?? '') + (s[++i] ?? '');
+      word = (word ?? '') + (win ? c : '') + (s[++i] ?? '');
     } else if (c === '\n' || c === ';' || c === '|') {
       end();
       if (s[i + 1] === '|' && c === '|') i++;
@@ -84,12 +99,19 @@ export function looks(command) {
       i++;
       parts.push([]);
     } else if (/\s/.test(c)) end();
-    else if ('<>()'.includes(c) || ((c === '#' || c === '=') && word === null)) return false;
+    else if ((win ? '<>(){}' : '<>()').includes(c) || ((c === '#' || c === '=') && word === null)) return false;
     else word = (word ?? '') + c;
   }
   end();
   const said = parts.filter(p => p.length);
   return (
-    !!said.length && said.every(([name, ...args]) => PLAIN.has(name) || (Object.hasOwn(ONLY, name) && ONLY[name](args)))
+    !!said.length &&
+    said.every(
+      ([name, ...args]) =>
+        PLAIN.has(name) ||
+        (win && PC.has(name.toLowerCase())) ||
+        (Object.hasOwn(ONLY, name) && ONLY[name](args)) ||
+        (win && name.toLowerCase() === 'git.exe' && ONLY.git(args)),
+    )
   );
 }

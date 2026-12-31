@@ -16,7 +16,7 @@ const DEEP = 6, // folders below where it starts
 const NEVER = new Set(
   `node_modules bower_components site-packages __pycache__ venv virtualenv Pods DerivedData Carthage vendor target
    Library Applications AppData $Recycle.Bin Windows Windows.old PerfLogs Recovery ProgramData Intel AMD NVIDIA Drivers MSOCache OneDriveTemp XboxGames
-   Movies Music Pictures Videos Photos Public Fonts miniconda3 anaconda3 miniforge3 google-cloud-sdk SteamLibrary Steam`
+   Movies Music Pictures Videos Photos Public Fonts miniconda3 anaconda3 miniforge3 google-cloud-sdk SteamLibrary Steam vcpkg`
     .split(/\s+/)
     .map(s => s.toLowerCase()),
 );
@@ -25,6 +25,9 @@ const BUNDLE =
   /\.(app|photoslibrary|musiclibrary|tvlibrary|imovielibrary|fcpbundle|logicx|band|framework|xcframework|bundle|xcassets|xcodeproj|xcworkspace|xcarchive|lproj|playground|rtfd|pages|numbers|key|noindex|sparsebundle|asar)$/i;
 // The other accounts of a PC, and what Go downloaded.
 const NOT_HERE = /([\\/]go[\\/]pkg|:[\\/]Users[\\/](Default|Default User|All Users))$/i;
+// Where a PC keeps its tools, right on a drive. Only what has a Git of its own is somebody's project there.
+const TOOLS =
+  /^(tools?|chocolatey|julia|python|ruby|perl|strawberry|msys|mingw|cygwin|php|go|sdks?|android|java|jdk|node(js)?|npm|selenium|hostedtoolcache|actions|games?|dell|hp|lenovo|xampp|wamp|mysql|postgres(ql)?|texlive|miktex|inetpub)[\d.\-_]*$/i;
 const skip = (name, inside) =>
   /^[.$~]/.test(name) ||
   NEVER.has(name.toLowerCase()) ||
@@ -253,21 +256,23 @@ export const asClaude = p => p.replace(/[^a-zA-Z0-9]/g, '-');
 /* ---------- the walk ---------- */
 /**
  * Looks through `from`, the nearest folders first, and hands over what it finds as it goes: `{ projects, folders }`.
- * @param {{ from: string[], tell: (found: { projects: any[], folders: string[] }) => void, until?: number, deep?: number, most?: number }} o
+ * `drives`: the ones of these that are whole drives. A web page or a Makefile there is not yet a project: programs lie there too.
+ * @param {{ from: string[], drives?: string[], tell: (found: { projects: any[], folders: string[] }) => void, until?: number, deep?: number, most?: number }} o
  */
-export async function walk({ from, tell, until = Infinity, deep = DEEP, most = MOST }) {
+export async function walk({ from, drives: whole = [], tell, until = Infinity, deep = DEEP, most = MOST }) {
   const seen = new Set(),
     roots = new Set(from.map(p => path.resolve(p))),
+    wide = new Set(whole.map(p => path.resolve(p))),
     levels = [];
   let left = 0,
     looked = 0,
     found = { projects: [], folders: [] };
-  // `inside`: how many folders further down a project goes, `of`: which project that is
-  const put = (dir, level, inside, of = null) => {
+  // `inside`: how many folders further down a project goes, `of`: which project that is, `strict`: what must be there to call it one
+  const put = (dir, level, inside, of = null, strict = '') => {
     const k = WIN || MAC ? dir.toLowerCase() : dir;
     if (level > deep + 2 || seen.has(k) || NOT_HERE.test(dir)) return;
     seen.add(k);
-    (levels[level] ??= []).push({ dir, level, inside, of });
+    (levels[level] ??= []).push({ dir, level, inside, of, strict });
     left++;
   };
   const next = () => {
@@ -280,11 +285,12 @@ export async function walk({ from, tell, until = Infinity, deep = DEEP, most = M
     if (!to || !(await isDir(to))) return '';
     return [...roots].some(r => to === r || r.startsWith(to + path.sep)) ? '' : to;
   };
-  const one = async ({ dir, level, inside, of }) => {
+  const one = async ({ dir, level, inside, of, strict }) => {
     const root = roots.has(dir),
       all = await readdir(dir, { withFileTypes: true }).catch(() => []),
       names = all.map(e => e.name),
-      it = root ? null : await what(dir, names),
+      is = root ? null : await what(dir, names),
+      it = is && (is.git || !strict || (strict === 'sure' && is.sure)) ? is : null,
       part = of && !it?.git; // with a Git of its own it is a project of its own
     const { git, ...rest } = it ?? {};
     if (it)
@@ -300,10 +306,17 @@ export async function walk({ from, tell, until = Infinity, deep = DEEP, most = M
     for (const e of all) {
       if (skip(e.name, room !== null)) continue;
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) put(p, level + 1 + (room !== null ? 2 : 0), room, whose);
+      if (e.isDirectory())
+        put(
+          p,
+          level + 1 + (room !== null ? 2 : 0),
+          room,
+          whose,
+          strict || (wide.has(dir) ? (TOOLS.test(e.name) ? 'git' : 'sure') : ''),
+        );
       else if (e.isSymbolicLink() && level < 3 && room === null) {
         const to = await linked(p);
-        if (to) put(to === p ? p : to, level + 1, null);
+        if (to) put(to === p ? p : to, level + 1, null, null, strict);
       }
     }
   };
@@ -358,7 +371,12 @@ async function main() {
     }),
   );
   say({ projects: lone.filter(Boolean), folders: [] });
-  const end = await walk({ from: [home, ...clouds(), ...own], tell: say, until: Date.now() + (o.ms ?? 40_000) });
+  const end = await walk({
+    from: [home, ...clouds(), ...own],
+    drives: own,
+    tell: say,
+    until: Date.now() + (o.ms ?? 40_000),
+  });
   say({ end });
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

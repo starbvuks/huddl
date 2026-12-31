@@ -1,4 +1,5 @@
 // How everything Huddl serves is answered, and what the browser is told each kind of it may do.
+import { words } from '../platform.mjs';
 
 /** The page itself. Nothing a model draws in it can reach the internet: no remote images, scripts, requests or navigation. */
 export const PAGE_POLICY = [
@@ -53,7 +54,7 @@ export function replyTo(res) {
         'referrer-policy': 'no-referrer',
         ...headers,
       })
-      .end(body);
+      .end(code >= 400 && type === 'text/plain' ? words(String(body)) : body);
   return {
     end,
     json: (value, code = 200) => end(code, JSON.stringify(value), 'application/json'),

@@ -54,7 +54,7 @@ const until = async (f, ms, why) => {
     }
     await wait(300);
   }
-  throw new Error(`${why} after ${ms / 1000} s${last ? ` (${last})` : ''}`);
+  throw new Error(`${typeof why === 'function' ? await why() : why} after ${ms / 1000} s${last ? ` (${last})` : ''}`);
 };
 // The room answers only its own page, so the check says it is that.
 const PAGE = { headers: { 'sec-fetch-site': 'same-origin' } };
@@ -705,7 +705,7 @@ if (part === 'tools') {
       await until(
         async () => (await top.innerText().catch(() => '')).startsWith(name),
         45_000,
-        `${typed} does not find ${name}: ${(await page.locator('#pop.folders').innerText()).slice(0, 300)}`,
+        async () => `${typed} does not find ${name}: ${(await page.locator('#pop.folders').innerText()).slice(0, 300)}`,
       );
       took.push(Date.now() - from);
     }

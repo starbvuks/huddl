@@ -1,6 +1,6 @@
 // The user's own terminals, one drawer per thread. Only the page can type in them, what they show is never saved, and the models do not see it unless the user hands it over.
 import { randomBytes } from 'node:crypto';
-import { WIN } from './platform.mjs';
+import { WIN, keepPlace, newer, upToDate } from './platform.mjs';
 const KEEP = 200_000,
   BEAT = 12,
   num = (v, a, b, or) => (Number.isInteger(v) ? Math.min(b, Math.max(a, v)) : or);
@@ -27,10 +27,12 @@ export class Shells {
   async open(of, cwd, b = {}) {
     if (this.list(of).length >= 6)
       throw Object.assign(new Error('Six terminals are open. Close one first.'), { code: 409 });
+    await upToDate();
     const { spawn } = await this.pty(),
-      cmd = WIN ? 'powershell.exe' : process.env.SHELL || '/bin/zsh',
+      cmd = WIN ? newer() || 'powershell.exe' : process.env.SHELL || '/bin/zsh',
       env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(IDEA_ROOM|HUDDL|CLAUDE|npm_)/i.test(k)));
-    const p = spawn(cmd, WIN ? ['-NoLogo'] : ['-l'], {
+    // As Windows comes, PowerShell refuses scripts, and with them npm.
+    const p = spawn(cmd, WIN ? ['-NoLogo', '-ExecutionPolicy', 'RemoteSigned'] : ['-l'], {
       name: 'xterm-256color',
       cwd,
       cols: num(b.cols, 20, 400, 90),
@@ -43,6 +45,7 @@ export class Shells {
         ...(env.LANG ? {} : { LANG: 'en_US.UTF-8' }),
       },
     });
+    keepPlace(p, cwd);
     const s = {
       id: randomBytes(4).toString('hex'),
       of,

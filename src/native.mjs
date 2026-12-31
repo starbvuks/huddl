@@ -43,9 +43,22 @@ export function other(server, name, args = {}, web = true) {
   if (!server && WEB.test(name) ? web : (!server && READS.test(name)) || (!DOES.test(s) && LOOKS.test(s))) return null;
   return { kind: 'tool', tool: `${server ? `${server}/` : ''}${name}`, title, detail: json(args), warn };
 }
-// Claude: the name and input of a tool.
+/* ---------- what was wrapped around a command ---------- */
+// Codex hands over the whole line it starts, with the shell in front. What counts is what the shell is asked to do.
+const WRAPPED = [
+  /^\/bin\/(?:z|ba)?sh -l?c (['"])([\s\S]*)\1$/,
+  /^(?:"[^"]*[\\/](?:powershell|pwsh)(?:\.exe)?"|'[^']*[\\/](?:powershell|pwsh)(?:\.exe)?'|(?:[^\s'"]*[\\/])?(?:powershell|pwsh)(?:\.exe)?)(?:\s+-(?:NoLogo|NoProfile|NonInteractive|ExecutionPolicy\s+\w+))*\s+-c(?:ommand)?\s+(['"])([\s\S]*)\1$/i,
+];
+export function unwrapped(line) {
+  for (const r of WRAPPED) {
+    const [, q, c] = line.match(r) ?? [];
+    if (q) return q === "'" ? c.replaceAll(`'"'"'`, "'").replaceAll("'\\''", "'") : c.replaceAll('\\"', '"');
+  }
+  return line;
+}
+// Claude: the name and input of a tool. On Windows it has PowerShell next to Bash, or instead of it.
 export function fromClaude(name, input = {}, web = true) {
-  if (name === 'Bash') return { kind: 'run', command: input.command, why: input.description };
+  if (name === 'Bash' || name === 'PowerShell') return { kind: 'run', command: input.command, why: input.description };
   if (name === 'Write')
     return { kind: 'file', changes: [{ path: input.file_path, next: String(input.content ?? '') }] };
   if (name === 'Edit' || name === 'MultiEdit')
@@ -71,10 +84,7 @@ export function fromCodex(method, p, item, web = true) {
   if (/commandExecution/.test(method))
     return {
       kind: 'run',
-      command: String(p.command ?? item?.command ?? '').replace(
-        /^\/bin\/(?:z|ba)?sh -l?c (['"])([\s\S]*)\1$/,
-        (_, q, c) => (q === "'" ? c.replaceAll(`'"'"'`, "'").replaceAll("'\\''", "'") : c),
-      ),
+      command: unwrapped(String(p.command ?? item?.command ?? '')),
       cwd: p.cwd,
       why: p.reason,
     };
@@ -159,12 +169,25 @@ export function fromAcp(c, web = true) {
   const m = title.match(/^(?:mcp__)?([\w.-]+?)(?:__|: |\/)([\w.-]+)/);
   return other(m?.[1] ?? '', m?.[2] ?? c.name ?? title, raw, web);
 }
+/* ---------- line ends ---------- */
+// Git for Windows gives most files the line ends of Windows, and models write those of everybody else.
+export const plainEnds = s => s.replaceAll('\r\n', '\n');
+/** A text with the line ends the other one has. */
+export const endsLike = (text, was) =>
+  !text.includes('\r\n') && (was.match(/\r\n/g)?.length ?? 0) * 2 > (was.match(/\n/g)?.length ?? 0)
+    ? text.replaceAll('\n', '\r\n')
+    : text;
+
 // The text after a set of edits, or null when they do not fit the file.
 export function edited(was, edits) {
   let s = was;
   for (const e of edits) {
-    const a = String(e.old_string ?? ''),
+    let a = String(e.old_string ?? ''),
       b = String(e.new_string ?? '');
+    if (a && !s.includes(a)) {
+      a = endsLike(a, s);
+      b = endsLike(b, s);
+    }
     if (!a) {
       if (s) return null;
       s = b;

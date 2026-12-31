@@ -1,6 +1,6 @@
 // What a command proved, read from what it printed: how many checks passed, and what was committed. Nothing is guessed: no numbers printed, no check claimed.
 const RUNS =
-  /(?:^|&&|\|\||;|\n|-l?c\s+['"])\s*(?:cd\s+\S+\s*&&\s*)?(?:[A-Za-z_]\w*=\S*\s+)*(?:(?:time|sudo|nice|exec|env)\s+|timeout\s+\S+\s+)*((?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:t|test\S*|check\S*|e2e\S*|unit\S*)\b|(?:npx|bunx|pnpm exec|yarn)\s+(?:vitest|jest|mocha|playwright|ava|tap)\b|(?:\S*\/)?(?:vitest|jest|mocha|playwright|pytest|rspec|phpunit|tox)\b|node\s+(?:--\S+\s+)*--test\b|python3?\s+-m\s+(?:pytest|unittest)\b|(?:cargo|swift|dotnet|deno|mix)\s+test\b|xcodebuild\b[^\n]*\btest\b|make\s+\S*(?:test|check)\S*)/;
+  /(?:^|&&|\|\||;|\n|-l?c\s+['"])\s*(?:cd\s+\S+\s*&&\s*)?(?:[A-Za-z_]\w*=\S*\s+)*(?:(?:time|sudo|nice|exec|env|&)\s+|timeout\s+\S+\s+)*((?:npm|pnpm|yarn|bun)(?:\.cmd|\.exe)?\s+(?:run\s+)?(?:t|test\S*|check\S*|e2e\S*|unit\S*)\b|(?:npx(?:\.cmd)?|bunx|pnpm exec|yarn)\s+(?:vitest|jest|mocha|playwright|ava|tap)\b|(?:\S*[\\/])?(?:vitest|jest|mocha|playwright|pytest|rspec|phpunit|tox)\b|node(?:\.exe)?\s+(?:--\S+\s+)*--test\b|(?:python3?|py)(?:\.exe)?\s+-m\s+(?:pytest|unittest)\b|(?:cargo|swift|dotnet|deno|mix)\s+test\b|xcodebuild\b[^\n]*\btest\b|make\s+\S*(?:test|check)\S*)/;
 const COLOR = /\x1b\[[\d;]*m/g,
   num = (s, re) => {
     let n = null;

@@ -139,7 +139,7 @@ export class Cua {
 /** Runs a program to its end. It never throws: `code` says how it went. */
 export const sh = (cmd, args, o = {}) =>
   new Promise(r =>
-    execFile(cmd, args, { maxBuffer: 8e6, timeout: 30_000, ...o }, (e, out, err) =>
+    execFile(cmd, args, { maxBuffer: 8e6, timeout: 30_000, windowsHide: true, ...o }, (e, out, err) =>
       r({ code: e ? (e.code ?? 1) : 0, out: String(out ?? ''), err: String(err ?? '') }),
     ),
   );

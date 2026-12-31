@@ -2,6 +2,7 @@
 import os from 'node:os';
 import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -27,6 +28,28 @@ export const BASE = WIN
 const AS_NODE = 'ELECTRON_RUN_AS_NODE',
   inApp = !!process.env[AS_NODE];
 delete process.env[AS_NODE];
+// Windows stops at 260 characters of a path unless a program asks for more, and a copy of a project with its packages is soon past that. So Git, whoever starts it from here, asks.
+if (WIN && !process.env.GIT_CONFIG_COUNT)
+  Object.assign(process.env, {
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'core.longpaths',
+    GIT_CONFIG_VALUE_0: 'true',
+  });
+
+/* ---------- files that are held for a moment ---------- */
+// On Windows a file cannot be replaced or written while a virus scanner, the search index or OneDrive has it open. That is over in a moment, so it is tried again for two seconds.
+const HELD = ['EPERM', 'EBUSY', 'EACCES'];
+export async function patient(f, { win = WIN, waits = [20, 50, 100, 200, 400, 600, 800] } = {}) {
+  for (let i = 0; ; i++)
+    try {
+      return await f();
+    } catch (e) {
+      if (!win || i >= waits.length || !HELD.includes(e.code)) throw e;
+      await new Promise(r => setTimeout(r, waits[i]));
+    }
+}
+/** Puts a file that was just written in the place of the old one. */
+export const swap = (from, to) => patient(() => rename(from, to));
 
 /* ---------- finding a program ---------- */
 // Programs installed while Huddl is open are not on the path it started with, so Windows is asked again.
@@ -56,7 +79,26 @@ export async function refresh() {
     .flatMap(v => expand(v).split(';'))
     .map(s => s.trim())
     .filter(Boolean);
+  process.env.PATH = more(process.env.PATH, extra);
 }
+/** A path with the folders it does not have yet, so whatever is started from here finds a program that was installed after Huddl. */
+export const more = (now = '', dirs = []) => {
+  const plain = d =>
+      d
+        .trim()
+        .replace(/^"|"$/g, '')
+        .replace(/[\\/]+$/, '')
+        .toLowerCase(),
+    has = new Set(now.split(';').map(plain));
+  return [now, ...dirs.filter(d => plain(d) && !has.has(plain(d)) && has.add(plain(d)))].filter(Boolean).join(';');
+};
+// Asked again before something is run, but not each time.
+let asked = 0;
+export const upToDate = async () => {
+  if (!WIN || Date.now() - asked < 30_000) return;
+  asked = Date.now();
+  await refresh();
+};
 
 const isFile = f => existsSync(f),
   read = f => readFileSync(f, 'utf8'),
@@ -110,7 +152,8 @@ export function locate(
     if (has(exe)) return { file: exe, args: [] };
     const shim = p.join(d, `${cmd}.cmd`);
     if (!has(shim)) continue;
-    const to = [...text(shim).matchAll(/"%(?:~dp0|dp0%)\\?([^"%]+)"/gi)]
+    // npm's own (npx) keep the program in a variable first: SET "NPX_CLI_JS=%~dp0\node_modules\...".
+    const to = [...text(shim).matchAll(/["=]%(?:~dp0|dp0%)\\?([^"%]+)"/gi)]
       .map(m => m[1])
       .filter(x => !/node\.exe$/i.test(x))
       .at(-1);
@@ -142,9 +185,18 @@ export const yields = (child, by) => {
 };
 export const ENGINE = 4,
   WORK = 10;
+/** On Windows: what Huddl started, and in which folder. Nothing else there tells that later. */
+export const startedIn = new Map();
+export const keepPlace = (child, cwd) => {
+  if (!WIN || !child?.pid || !cwd) return child;
+  startedIn.delete(child.pid);
+  startedIn.set(child.pid, String(cwd));
+  if (startedIn.size > 400) startedIn.delete(startedIn.keys().next().value);
+  return child;
+};
 export const start = (cmd, args, o = {}) => {
   const r = real(cmd);
-  return spawn(r.file, [...r.args, ...args], { windowsHide: true, ...o, env: envOf(r, o.env) });
+  return keepPlace(spawn(r.file, [...r.args, ...args], { windowsHide: true, ...o, env: envOf(r, o.env) }), o.cwd);
 };
 /** Starts a file of ours with the Node this runs on: in the Windows app that is the app itself. */
 export const startOwn = (file, args = []) =>
@@ -194,43 +246,81 @@ export const end = (child, signal = 'SIGTERM') => {
 };
 // Is something still running that a model started in there: a server, a test, a build. Models start those through a shell.
 // A tool that was fetched to be started (npx) runs in a shell too, and is not work. Where nobody can tell, the answer is yes.
-const SHELL = /^-?(sh|bash|zsh|fish|dash|ksh|pwsh)$/,
+const SHELL = /^-?(sh|bash|zsh|fish|dash|ksh|pwsh|((sh|bash|pwsh|powershell|cmd)\.exe))$/i,
   FETCHED = /\b(npm exec|npx|pnpm dlx|pnpx|bunx|uvx)\b/;
 export const working = async pid => {
-  if (WIN) return true;
   try {
+    if (WIN) return works(pid, await tasks());
     const l = (await run('/bin/ps', ['-axo', 'pid=,ppid=,command='], { maxBuffer: 2 ** 26 })).stdout
       .split('\n')
       .map(x => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(x))
       .filter(Boolean)
-      .map(([, id, up, does]) => ({ id: +id, up: +up, does }));
-    const under = new Map();
-    for (const p of l) under.set(p.up, [...(under.get(p.up) ?? []), p]);
-    const at = [{ id: pid, does: '' }];
-    for (let p; (p = at.pop()); )
-      for (const c of under.get(p.id) ?? []) {
-        if (SHELL.test(path.basename(c.does.split(' ')[0])) && !FETCHED.test(p.does)) return true;
-        at.push(c);
-      }
-    return false;
+      .map(([, id, up, does]) => ({ id: +id, up: +up, does, name: path.basename(does.split(' ')[0]) }));
+    return works(pid, l);
   } catch {
     return true;
   }
 };
+/** The same, told from a list of what runs: `{ id, up, name, does }`. */
+export function works(pid, list) {
+  const under = new Map();
+  for (const p of list) if (p.id !== p.up) under.set(p.up, [...(under.get(p.up) ?? []), p]);
+  const at = [{ id: pid, does: '' }],
+    seen = new Set();
+  for (let p; (p = at.pop()); )
+    for (const c of under.get(p.id) ?? []) {
+      if (seen.has(c.id)) continue;
+      seen.add(c.id);
+      // On Windows the shell that fetches a tool says so itself: cmd /c npx.
+      if (SHELL.test(c.name) && !FETCHED.test(`${p.does} ${/^cmd\b/i.test(c.name) ? c.does : ''}`)) return true;
+      at.push(c);
+    }
+  return false;
+}
+/** Everything that runs on a Windows PC. It takes about a second, so it is asked seldom. */
+export const tasks = async () => {
+  const { stdout } = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', TASKS], {
+    env: plainEnv(),
+    maxBuffer: 2 ** 26,
+    timeout: 20_000,
+  });
+  return tasksIn(stdout);
+};
+const TASKS =
+  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId)|$($_.ParentProcessId)|$($_.Name)|$($_.CommandLine -replace '\\s+',' ')\" }";
+export const tasksIn = text =>
+  text
+    .split(/\r?\n/)
+    .map(l => /^(\d+)\|(\d+)\|([^|]*)\|(.*)$/.exec(l))
+    .filter(Boolean)
+    .map(([, id, up, name, does]) => ({ id: +id, up: +up, name, does }));
+// The newer PowerShell where somebody has it: it knows && and ||, which models like to write. Windows' own does not.
+let seven = null;
+export const newer = () => (seven ??= WIN ? (locate('pwsh', { dirs: extra })?.file ?? '') : '');
+/** What a model has to know about the shell its command goes to. */
+export const shellNote = (win = WIN, has7 = !!newer()) =>
+  win && !has7
+    ? ' It is Windows PowerShell 5.1: put ; between two commands, or if ($?) { } around the second. It does not know && and ||.'
+    : '';
+// PowerShell ends well as long as it ran at all. So the code of the last program counts, and where there was none, whether the last command worked.
+export const powershell = (command, file = 'powershell.exe') => [
+  file,
+  [
+    '-NoProfile',
+    '-NonInteractive',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-Command',
+    `$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; $OutputEncoding=[Text.Encoding]::UTF8; $LASTEXITCODE=$null\n${command}\n$huddlWell=$?; if ($LASTEXITCODE) { exit $LASTEXITCODE }; if ($null -eq $LASTEXITCODE -and -not $huddlWell) { exit 1 }`,
+  ],
+];
+// Started from PowerShell 7, Windows' own PowerShell would look for its modules in the wrong place and find none.
+export const plainEnv = (env = process.env) =>
+  Object.fromEntries(Object.entries(env).filter(([k]) => !/^psmodulepath$/i.test(k)));
 // A command a model asked for, in the shell people have there.
 export const shell = command =>
   WIN
-    ? [
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-NonInteractive',
-          '-ExecutionPolicy',
-          'Bypass',
-          '-Command',
-          `$ProgressPreference='SilentlyContinue'; [Console]::OutputEncoding=[Text.Encoding]::UTF8; $OutputEncoding=[Text.Encoding]::UTF8\n${command}\nif ($LASTEXITCODE) { exit $LASTEXITCODE }`,
-        ],
-      ]
+    ? powershell(command, newer() || 'powershell.exe')
     : LINUX
       ? ['/bin/bash', ['--noprofile', '--norc', '-c', command]]
       : ['/bin/zsh', ['-f', '-c', command]];
@@ -244,6 +334,7 @@ const PC = [
   [/Match Mac\b/g, 'Match Windows'],
   [/'Mac'/g, "'PC'"],
   [/Show in Finder/g, 'Show in File Explorer'],
+  [/the Dock icon/g, 'the taskbar icon'],
   [/exact zsh command/g, 'exact PowerShell command'],
   [/shell command on/g, 'PowerShell command on'],
   [/⇧⌥⌘ ?/g, 'Ctrl+Alt+Shift+'],

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { patient } from './platform.mjs';
 
 const MOST = 2e6,
   hash = b => createHash('sha256').update(b).digest('hex').slice(0, 24),
@@ -73,6 +74,6 @@ export async function write(dir, { path: p, text, was = '', crlf = false }) {
     throw err(was ? 'Someone changed this file meanwhile.' : 'There is a file with that name already.', 409);
   const b = Buffer.from(crlf ? text.replace(/\r?\n/g, '\r\n') : text);
   if (now === null) await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, b, now === null ? { flag: 'wx' } : {});
+  await patient(() => writeFile(file, b, now === null ? { flag: 'wx' } : {}));
   return { hash: hash(b) };
 }

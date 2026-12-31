@@ -317,6 +317,15 @@ document.addEventListener('keydown', e => {
   if (S.inApp && COMMANDS.some(c => c.key && norm(c.key, PC) === f.k)) e.preventDefault(); // moved elsewhere: the menu must not answer to the old keys either
 });
 
+// In the Windows app a pane passes on the keys that are for the window around it.
+if ((S.side || S.pane) && parent.huddl)
+  addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (e.defaultPrevented || !e.ctrlKey || e.altKey || e.metaKey || (k !== 'r' && (k !== 'w' || e.shiftKey))) return;
+    e.preventDefault();
+    parent.huddl.send(k === 'r' ? 'reload' : 'shut');
+  });
+
 /* ---------- telling the user ---------- */
 const PLAIN = {
   done: 'A thread has finished.',
@@ -344,6 +353,7 @@ export function sound({ title, body, thread, kind = 'done' }) {
   if (window.Notification?.permission !== 'granted') return;
   const n = new Notification(title, { body, silent: look('ring.sound') === 'off' });
   n.onclick = () => {
+    native('front'); // the window may be closed, with only the icon in the corner left
     window.focus();
     if (thread) go(thread);
     n.close();

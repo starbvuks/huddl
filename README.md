@@ -45,7 +45,7 @@ The page needs nothing else: there is no build step for Huddl's own code, and no
 
 | | macOS | Windows | Linux |
 | --- | --- | --- | --- |
-| Data | `~/Library/Application Support/idea-room/workspace` | `%APPDATA%\Huddl\workspace` | `~/.local/share/huddl/workspace` |
+| Data | `~/Library/Application Support/idea-room/workspace` | `%APPDATA%\Huddl\room` | `~/.local/share/huddl/workspace` |
 
 `threads/` has one append-only file for each conversation. Daily copies of the last 14 days are in `backups/`, what you added is in `attachments/`. "idea-room" is Huddl's first name; the package, the data folder on a Mac and some variables still carry it, so that nothing has to move.
 
@@ -68,7 +68,7 @@ flowchart LR
 
 - Every model in the room reads the conversation, so a message costs about as many turns as there are models. They use your plans or your keys; Huddl shows how much of each plan is used and can hold a model at a limit you set.
 - Allowing a model to run commands lets it do what you can do. The warnings come from patterns and are a net, not a wall. Read [SECURITY.md](SECURITY.md) before you use the modes that ask less.
-- macOS is where Huddl is used every day. Sharing a thread, controlling apps and keeping the computer awake work only there.
+- macOS is where Huddl is used every day. Sharing a thread, controlling apps, iOS simulators and keeping the windows of a test off your screen work only there.
 - Windows runs the same tests on every change. Its installer is not signed.
 - Linux runs the same tests as well, but is new and has gaps: keys for providers and connected apps cannot be stored yet, Kimi does not start, documents cannot be saved as PDF, there is no terminal, and the text still says "Mac" in places.
 - The interface is in English.

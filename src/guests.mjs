@@ -4,9 +4,10 @@
 import http from 'node:http';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
-import { chmod, readFile, rename, writeFile } from 'node:fs/promises';
+import { chmod, readFile, writeFile } from 'node:fs/promises';
 import { fresh, line } from './lines.mjs';
 import { forGuest } from './pins.mjs';
+import { swap } from './platform.mjs';
 
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o?.[k] !== undefined).map(k => [k, o[k]]));
 const MSG = [
@@ -146,7 +147,7 @@ export class Guests {
         const tmp = `${this.file}.new`;
         await writeFile(tmp, JSON.stringify(this.all, null, 1), { mode: 0o600 });
         await chmod(tmp, 0o600).catch(() => {});
-        await rename(tmp, this.file);
+        await swap(tmp, this.file);
       }));
   }
   link(id) {

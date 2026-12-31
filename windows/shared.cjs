@@ -1,9 +1,10 @@
 // Threads somebody else shared with the person at this computer. Each opens in a window of its own that can show that one address and nothing else,
 // keeps its sign-in apart from Huddl, and has no line to the rest of the app. The links stay on this computer.
-const { BrowserWindow, app, ipcMain, session, shell } = require('electron');
+const { BrowserWindow, Menu, app, clipboard, ipcMain, session, shell } = require('electron');
 const fs = require('node:fs'),
   path = require('node:path'),
-  { createHash } = require('node:crypto');
+  { createHash } = require('node:crypto'),
+  { keyOf, menuOf, scaled } = require('./habits.cjs');
 
 // The address Tailscale gives a computer, the door's port, and the key.
 const LINK =
@@ -81,6 +82,18 @@ exports.shared = ({ allowed, art, light, changed }) => {
         e.preventDefault();
         out(url);
       }
+    });
+    wc.on('context-menu', (_e, p) => {
+      const t = menuOf(p, wc, { copy: s => clipboard.writeText(s), home });
+      if (t.length) Menu.buildFromTemplate(t).popup({ window: w });
+    });
+    wc.on('before-input-event', (e, i) => {
+      const how = i.type === 'keyDown' && i.control && !i.alt && i.key.toLowerCase() === 'r' ? 'reload' : keyOf(i);
+      if (!how || how === 'tools') return;
+      e.preventDefault();
+      if (how === 'full') w.setFullScreen(!w.isFullScreen());
+      else if (how === 'reload') wc.reload();
+      else wc.setZoomLevel(scaled(wc.getZoomLevel(), how));
     });
     wc.on('did-fail-load', (_e, code, _why, url, main) => {
       if (main && code !== -3 && url.startsWith(home)) w.loadURL(LOST(x.host));

@@ -1,9 +1,9 @@
 // The one thing Huddl does not bring along for a simulator: serve-sim (Apache-2.0), which reads its picture and puts touches and keys into it. It is 2.6 MB, for a Mac with Xcode only, so it is fetched the first time somebody opens a simulator: this version, checked against this sum, into Huddl's own folder.
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { run } from '../platform.mjs';
+import { run, swap } from '../platform.mjs';
 
 export const PARTS = [
   {
@@ -48,7 +48,7 @@ export function fetched(root, { get = load, tar = run } = {}) {
           rm(file, { force: true }),
         );
       }
-      await rename(tmp, at);
+      await swap(tmp, at);
       for (const old of await readdir(root))
         if (/^serve-sim-/.test(old) && old !== own) await rm(path.join(root, old), { recursive: true, force: true });
       return main;

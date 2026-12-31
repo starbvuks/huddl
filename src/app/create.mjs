@@ -296,6 +296,7 @@ function makeWork(app, { data, port }) {
     dir: path.join(data, 'builds'),
     run: (t, by, q) => app.desk.prove(t, by, q),
     peek: (root, commit) => copies.peek(root, commit),
+    calm: 8 * 60_000,
   });
   app.build.told = b => buildStands(app, b);
   app.work = new Work({

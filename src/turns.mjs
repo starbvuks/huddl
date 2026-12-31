@@ -3,9 +3,9 @@ import { readFileSync, statSync } from 'node:fs';
 import { availableParallelism, homedir, loadavg } from 'node:os';
 import path from 'node:path';
 const HEAVY =
-  /\b(?:vitest|jest|pytest|playwright|cypress|xcodebuild|tsc|webpack|gradlew?|mvn)\b|\bnode\s+(?:--?\S+\s+)*--test\b|\bswift\s+(?:build|test)\b|\bcargo\s+(?:build|test|check|clippy)\b|\bgo\s+(?:build|test|vet)\b|\b(?:next|vite|turbo|electron-builder)\s+build\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:-\S+\s+)*(?:test|build|typecheck|lint|check|e2e)\b|\bdocker\s+(?:compose\s+)?build\b/;
+  /\b(?:vitest|jest|pytest|playwright|cypress|xcodebuild|tsc|webpack|gradlew?|mvn)\b|\bnode\s+(?:--?\S+\s+)*--test\b|\bswift\s+(?:build|test)\b|\bcargo\s+(?:build|test|check|clippy)\b|\bgo\s+(?:build|test|vet)\b|\b(?:next|vite|turbo|electron-builder)\s+build\b|\b(?:npm|pnpm|yarn|bun)(?:\.cmd|\.exe)?\s+(?:run\s+)?(?:-\S+\s+)*(?:test|build|typecheck|lint|check|e2e)\b|\bdocker\s+(?:compose\s+)?build\b|\bdotnet\s+(?:build|test|publish)\b|\bmsbuild\b/;
 const STAYS =
-  /&\s*(?:$|\n|disown|echo)|\bnohup\b|--watch\b|\b(?:next|vite|astro)\s+(?:dev|start|preview)\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev|start|serve|preview)\b/;
+  /&\s*(?:$|\n|disown|echo)|\bnohup\b|--watch\b|\b(?:next|vite|astro)\s+(?:dev|start|preview)\b|\b(?:npm|pnpm|yarn|bun)(?:\.cmd|\.exe)?\s+(?:run\s+)?(?:dev|start|serve|preview)\b|\bStart-(?:Job|Process)\b(?![^;|\n]*-Wait\b)/i;
 // What compiles for minutes stands in a line of its own, so a check of two seconds never waits for it.
 const LONG =
   /\b(?:xcodebuild|gradlew?|mvn)\b|\bswift\s+(?:build|test)\b|\bcargo\s+(?:build|test|check|clippy)\b|\bdocker\s+(?:compose\s+)?build\b/;
@@ -22,7 +22,9 @@ export const heavy = command => {
   return (
     HEAVY.test(c) &&
     !STAYS.test(c) &&
-    !/^\s*(?:cd\s+\S+\s*(?:&&|;)\s*)?(?:rg|grep|cat|sed|ls|find|git|which|echo|man)\b[^&;|]*$/.test(c)
+    !/^\s*(?:(?:cd|Set-Location)\s+\S+\s*(?:&&|;)\s*)?(?:rg|grep|cat|sed|ls|find|git|which|echo|man|findstr|dir|type|where|gci|gc|sls|Select-String|Get-\w+)\b[^&;|]*$/i.test(
+      c,
+    )
   );
 };
 export const long = command => LONG.test(bare(command));
@@ -31,13 +33,13 @@ export const phone = command => PHONE.test(bare(command)) && !/platform=macOS\b/
 export function spelt(command, cwd) {
   const own = [
     ...bare(command).matchAll(
-      /(?:^|[;&|(]|\b(?:sh|bash|zsh|env|time|exec|then|do)\s)\s*((?:~?\.{0,2}\/)?[\w.@+/-]+\.(?:sh|bash|zsh|command))\b/g,
+      /(?:^|[;&|(]|\b(?:sh|bash|zsh|env|time|exec|then|do|call)\s|\s-File\s)\s*((?:~?\.{0,2}[\\/])?[\w.@+\\/-]+\.(?:sh|bash|zsh|command|ps1|cmd|bat))\b/gi,
     ),
   ].map(m => m[1]);
   const text = [...new Set(own)].slice(0, 4).map(f => {
     try {
-      const at = path.resolve(cwd || '/', f.replace(/^~(?=\/)/, homedir()));
-      return statSync(at).size < 200_000 ? readFileSync(at, 'utf8').replace(/^\s*#.*$/gm, '') : '';
+      const at = path.resolve(cwd || '/', f.replace(/^~(?=[\\/])/, homedir()));
+      return statSync(at).size < 200_000 ? readFileSync(at, 'utf8').replace(/^\s*(?:#|::|@?rem\b).*$/gim, '') : '';
     } catch {
       return '';
     }

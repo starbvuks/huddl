@@ -133,6 +133,7 @@ await build({
       'see.cjs',
       { from: 'out', filter: ['update.json'] },
       'shared.cjs',
+      'habits.cjs',
       'preload.cjs',
       'icon.png',
       'package.json',

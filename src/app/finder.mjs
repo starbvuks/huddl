@@ -1,13 +1,14 @@
 // Finds the projects of this computer, and shows its folders: what the user picks a thread's folder from.
-import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { asClaude, clouds, drives } from '../find/walk.mjs';
 import { rank, spoken, twins } from '../find/rank.mjs';
-import { HOME, WIN, end, full, placeOf, shortPath as short, startOwn, yields } from '../platform.mjs';
+import { HOME, WIN, end, full, placeOf, shortPath as short, startOwn, swap, yields } from '../platform.mjs';
 
 const FRESH = 3 * 60_000,
+  RECENT = 10_000,
   LONGEST = 60_000,
   SHOWN = 400;
 const WALK = fileURLToPath(new URL('../find/walk.mjs', import.meta.url));
@@ -52,8 +53,8 @@ export class Finder {
   }
 
   /** Looks through the computer again when what is known is old. What was known stays until then. */
-  look(now = false) {
-    if (this.#walk || (!now && Date.now() - this.#found.at < FRESH)) return this.#walk;
+  look(old = FRESH) {
+    if (this.#walk || Date.now() - this.#found.at < old) return this.#walk;
     const got = { at: 0, projects: [], folders: [], opened: { used: {}, claude: {} }, drives: [], net: [] },
       first = !this.#found.at,
       known = [...this.#worked().keys()].map(placeOf);
@@ -88,7 +89,7 @@ export class Finder {
       this.#places = null;
       const draft = `${this.#file}.new`;
       await writeFile(draft, JSON.stringify(got), { mode: 0o600 })
-        .then(() => rename(draft, this.#file))
+        .then(() => swap(draft, this.#file))
         .catch(() => {});
     });
     return this.#walk;
@@ -152,8 +153,8 @@ export class Finder {
   /** What fits what was typed, the likeliest first. Without a word: what the user works on. */
   async search(typed = '', most = 40) {
     await this.ready;
-    this.look();
     const q = pasted(typed);
+    this.look(q ? RECENT : FRESH); // somebody who types looks for a certain one, and it may be from a minute ago
     if (isPath(q)) return { rows: await this.#along(q), looking: !!this.#walk };
     return { rows: rank(this.#list(), q, { most, home: HOME }).map(p => this.#row(p)), looking: !!this.#walk };
   }

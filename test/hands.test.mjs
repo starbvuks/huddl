@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Build, bunched, homed } from '../src/build.mjs';
+import { Build, bunched, covers, homed } from '../src/build.mjs';
 import { hands, parse } from '../src/intake.mjs';
 
 const x = (title, small, after = [], of = '') => ({ title, words: title, small, of, after });
@@ -153,4 +153,63 @@ test('plain runs of the same package are one run, everything else stays as it is
     [all[2], all[3], all[4], all[5], all[6]].sort(),
   );
   for (const x of got.slice(1)) assert.deepEqual(x.from, [x.command]);
+});
+
+test('test files that several checks name are run once, together', () => {
+  const all = [
+      'cd app && npx tsc -b && node --test --test-concurrency=1 --disable-warning=X tests/a.test.ts tests/b.test.ts',
+      'cd app && node --test tests/b.test.ts ./tests/c.test.ts',
+      "cd app && node --test --test-name-pattern='one thing' tests/c.test.ts",
+      "cd app && node --test --test-name-pattern='another' tests/alone.test.ts",
+      'cd other && node --test tests/b.test.ts',
+      'cd app && node --test tests/*.test.ts',
+      'cd app && node --test tests/a.test.ts | tail -3',
+      'cd app && rm -rf data && node --test tests/a.test.ts',
+      'cd app && node --import ./setup.mjs --test tests/a.test.ts',
+      'npx vitest run src/x.test.ts',
+      'npx vitest run src/y.test.ts',
+      'node check.mjs',
+    ],
+    got = bunched(all);
+  assert.deepEqual(
+    got.find(x => x.from.length === 3),
+    {
+      command:
+        'cd app && npx tsc -b && node --disable-warning=X --test --test-concurrency=1 tests/a.test.ts tests/b.test.ts tests/c.test.ts'.replace(
+          '--disable-warning=X --test',
+          '--test --disable-warning=X',
+        ),
+      from: all.slice(0, 3),
+    },
+  );
+  assert.deepEqual(
+    got.find(x => x.from.length === 2),
+    { command: 'npx vitest run src/x.test.ts src/y.test.ts', from: all.slice(9, 11) },
+  );
+  assert.deepEqual(
+    got
+      .filter(x => x.from.length === 1)
+      .map(x => x.command)
+      .sort(),
+    [...all.slice(3, 9), all[11]].sort(),
+  );
+  assert.deepEqual(got.flatMap(x => x.from).sort(), [...all].sort());
+  assert.ok(covers(all[0], 'cd app && node --test tests/b.test.ts'));
+  assert.ok(!covers(all[1], all[0]));
+  assert.ok(!covers(all[2], all[2]), 'one test of a file says nothing about the file');
+});
+test('which one of many does not hold is found in halves', async () => {
+  const runs = [],
+    b = new Build({
+      dir: '/nowhere',
+      run: async (_t, _by, q) => {
+        runs.push(q.command);
+        return { ok: !q.command.includes('t6.') };
+      },
+    }),
+    list = Array.from({ length: 16 }, (_, i) => ({ title: `T${i}`, command: `node --test tests/t${i}.test.mjs` })),
+    bad = [];
+  for await (const [p, r] of b.each(null, null, list, '/nowhere', p => p.title)) if (!r.ok) bad.push(p.title);
+  assert.deepEqual(bad, ['T6']);
+  assert.ok(runs.length <= 11, `${runs.length} runs`);
 });

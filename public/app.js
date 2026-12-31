@@ -467,7 +467,7 @@ document.addEventListener('drop', e => {
   e.preventDefault();
   over = 0;
   dropping(false);
-  if (S.cur) uploadAll(e.dataTransfer.files);
+  if (S.cur) bring(e.dataTransfer.files);
 });
 const byPath = p =>
   attach(p.split(/[\\/]/).pop(), /\.(png|jpe?g|gif|webp|heic|tiff?|bmp)$/i.test(p) ? 'image/' : '', id =>
@@ -479,6 +479,16 @@ function addPaths(paths) {
   for (const p of paths)
     /\.(png|jpe?g|gif|webp|heic|tiff?|bmp)$/i.test(p) || (!S.cur.files && /\.\w+$/.test(p)) ? byPath(p) : word.push(p);
   if (word.length) insert(`${text.value && !/\s$/.test(text.value) ? ' ' : ''}${word.join('\n')} `);
+}
+// The Windows app knows where a file lies that was picked or dropped, as the Mac app does. A folder can only come along that way.
+function bring(l) {
+  const from = (window.huddl ?? parent.huddl)?.path;
+  let paths = [];
+  try {
+    paths = from ? [...l].slice(0, 10).map(f => from(f)) : [];
+  } catch {}
+  if (S.guest || !paths.length || !paths.every(Boolean)) return uploadAll(l);
+  addPaths(paths);
 }
 export const zoom = (src, name) => hang(src, name || 'Picture');
 
@@ -1450,7 +1460,7 @@ export const DO = {
           icon: ui['file-text'],
           run: () => {
             if (S.inApp) return native('files');
-            askFile(uploadAll, { multiple: true });
+            askFile(bring, { multiple: true });
           },
         },
         ...(S.guest
