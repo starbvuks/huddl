@@ -170,13 +170,14 @@ export class Finder {
   async search(typed = '', most = 40) {
     await this.ready;
     const q = pasted(typed);
-    // Somebody who types looks for a certain one, and it may be from a minute ago. A search that was already going on then
-    // can have been past its folder: another one follows, once for what was typed.
     if (q !== this.#asked.q) this.#asked = { q, at: Date.now() };
+    const along = isPath(q) ? await this.#along(q) : null,
+      rows = along ?? rank(this.#list(), q, { most, home: HOME }).map(p => this.#row(p));
+    // Somebody who types looks for a certain one, and it may be from a minute ago. When there is nothing like it, only a search
+    // that began after they typed can say so: one that was going on already may have been past its folder.
     if (!q) this.look();
-    else if ((this.#found.began ?? 0) < this.#asked.at - RECENT) this.look(0);
-    if (isPath(q)) return { rows: await this.#along(q), looking: !!this.#walk };
-    return { rows: rank(this.#list(), q, { most, home: HOME }).map(p => this.#row(p)), looking: !!this.#walk };
+    else if ((this.#found.began ?? 0) < this.#asked.at - (rows.length ? RECENT : 0)) this.look(0);
+    return { rows, looking: !!this.#walk };
   }
   /** Folders whose path begins like this, as somebody types it. */
   async #along(q) {

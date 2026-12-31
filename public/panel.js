@@ -1,6 +1,7 @@
 // The room panel: what to act on, a map, the people, what they did on this Mac, the canvas and a recap.
 import { RECAP, again, drawRecap, onDraw, openRecap, write } from './recap.js';
 import {
+  loader,
   ib,
   group,
   segs,
@@ -107,6 +108,9 @@ export function drawPicked(quiet) {
 
 /* ---------- board: what waits for you, who is on what, what is settled, and the few things worth coming back to ---------- */
 const PAGE = 16;
+// Loaded when somebody looks at it.
+let askedPage = null;
+const asked = async () => (askedPage ??= await import('./asked.js'));
 let view = 'now',
   limit = PAGE,
   last = null;
@@ -203,6 +207,7 @@ export function drawBoard() {
     l = shown();
   const views = [
     ['now', 'Now'],
+    ...((c.jobs?.length && !c.dm && !S.guest) || view === 'asked' ? [['asked', 'Asked for']] : []),
     ...(k.aside.length || view === 'aside' ? [['aside', 'Set aside', k.aside.length]] : []),
     ...(finished.length || view === 'done' ? [['done', 'Settled', finished.length]] : []),
   ];
@@ -222,6 +227,16 @@ export function drawBoard() {
         : '';
   let h,
     first = '';
+  if (view === 'asked') {
+    $('doing').hidden = true;
+    setHtml($('boardTop'), '');
+    if (askedPage) askedPage.drawAsked($('boardList'));
+    else {
+      setHtml($('boardList'), loader('Going through what you asked for'));
+      asked().then(drawBoard, e => note(e.message));
+    }
+    return;
+  }
   if (view === 'done') h = group('', rows(l)) + more;
   else if (view === 'aside')
     h =
@@ -568,6 +583,9 @@ export const PANEL = {
   unpickAll: clearPicked,
   needsLook: nudgeUp,
   askLook: b => toQuestion(+b.dataset.n),
+  ...Object.fromEntries(
+    ['askedOnly', 'askedMore', 'askedChange', 'askedBack'].map(k => [k, b => askedPage?.ASKED[k](b)]),
+  ),
   boardView: b => {
     view = b.dataset.v;
     limit = PAGE;

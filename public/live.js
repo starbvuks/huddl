@@ -54,6 +54,9 @@ export const LIVE_DO = {
     if (!ideOn()) $('text').focus();
     else focusIde();
   },
+  askedFile: b => {
+    if (enter()) hub.open(b.dataset.path, { place: '' });
+  },
   openFile: () => {
     if (enter()) quick();
   },

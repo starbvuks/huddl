@@ -493,6 +493,7 @@ function makeCodeViews(app, { data, port, host }) {
   });
   app.ide = new Ide({
     data: path.join(data, 'code'),
+    work: () => app.work,
     places: t => [
       { id: '', dir: places.of(t) },
       ...places.copiesOf(t).map(({ id, by, title, copy }) => ({

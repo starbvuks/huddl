@@ -1113,7 +1113,7 @@ export class Work {
       ...j,
       state: 'done',
       landed: new Date().toISOString(),
-      ...(got ? { copy: null, commit: got.commit } : {}),
+      ...(got ? { copy: null, commit: got.commit, base: got.base } : {}),
     });
     this.brought(t, j);
     this.deal(t);
@@ -1214,7 +1214,7 @@ export class Work {
         heads,
         note: '',
         landed: new Date().toISOString(),
-        ...(j.copy ? { copy: null, commit: got.commit } : {}),
+        ...(j.copy ? { copy: null, commit: got.commit, base: got.base } : {}),
       }),
     );
     this.deal(t);
@@ -1575,7 +1575,7 @@ export class Work {
           this.save(t, {
             ...(this.jobs(t).find(x => x.id === j.id) ?? j),
             ...(got.ok
-              ? { copy: null, commit: got.commit }
+              ? { copy: null, commit: got.commit, base: got.base }
               : { note: `${note}. It is still in its own copy: ${j.copy.path}` }),
           }),
         )

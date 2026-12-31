@@ -2004,6 +2004,11 @@ document.addEventListener('tojob', e => {
     showCard(e.detail);
   }
 });
+// Something they said before, put above the message box: what they write next is about that.
+document.addEventListener('about', e => {
+  if (!picked.has(e.detail.key)) pick(e.detail.key, e.detail.item);
+  text.focus();
+});
 document.addEventListener('tomessage', e => DO.goto({ dataset: { n: e.detail } }));
 document.addEventListener('toroom', e => DO.open({ dataset: { id: e.detail } }));
 document.addEventListener('tasks', () => drawBoard());

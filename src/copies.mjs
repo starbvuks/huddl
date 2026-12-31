@@ -534,6 +534,7 @@ export class Copies {
         if (held.length) await git(c.root, 'checkout', 'HEAD', '--', ...held);
       }
     }
+    const base = ahead ? await git(c.root, 'rev-parse', '--short', 'HEAD') : ''; // what the project was until then
     if (ahead)
       try {
         await git(c.root, '-c', await notes(), 'merge', '--no-edit', '--autostash', c.branch);
@@ -543,7 +544,7 @@ export class Copies {
         return { ok: false, say: e.message };
       }
     await this.drop(c);
-    return { ok: true, commit: ahead ? await git(c.root, 'rev-parse', '--short', 'HEAD') : '' };
+    return { ok: true, commit: ahead ? await git(c.root, 'rev-parse', '--short', 'HEAD') : '', base };
   }
   // A hundred thousand small files take a while to go, and nobody waits for that.
   async clear(dir) {

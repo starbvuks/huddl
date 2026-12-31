@@ -10,6 +10,8 @@ import * as project from './project.mjs';
 import { checkOf } from './proof.mjs';
 import { HOME, swap } from './platform.mjs';
 import { problemsIn } from './problems.mjs';
+import { asked, filesOf, takeBack } from './asked.mjs';
+import { why } from './why.mjs';
 import { cleanName, secretish } from '../public/ide-core.js';
 
 const err = (m, code = 409) => Object.assign(new Error(m), { code }),
@@ -91,7 +93,9 @@ export function globs(s) {
 
 export class Ide {
   // places(t): [{ id, dir, base, by, title, branch }], the thread's own folder first, with no id. acts(t): what was run there. told(t, place, text): lets the people concerned know.
-  constructor({ places, acts, told = () => {}, saved = () => {}, data }) {
+  // work(): the work of all threads, for what was asked for and what came of it.
+  constructor({ places, acts, told = () => {}, saved = () => {}, data, work = () => null }) {
+    this.jobsOf = work;
     this.all = places;
     this.acts = acts;
     this.told = told;
@@ -400,6 +404,32 @@ export class Ide {
     };
   }
 
+  /* ---------- what was asked for ---------- */
+  async asked(t) {
+    const top = this.jobsOf().rooms.top(t),
+      b = await this.jobsOf()
+        .build.of(top.meta.folder || '')
+        .catch(() => null);
+    return asked({ messages: top.messages, jobs: top.jobs, here: top.id, proofs: b?.proofs ?? [] });
+  }
+  /** The words of the user a line of code was written for. */
+  async why(t, id, p, line) {
+    if (!(line > 0) || secretish(p)) return null;
+    const at = this.place(t, id);
+    await opened.at(at.dir, p, true);
+    const jobs = this.jobsOf().jobs(t),
+      got = await why(a => git(at.dir, a), p, line, jobs),
+      // In a copy of the project, what is new there is the work it was made for.
+      j = got && jobs.find(x => x.id === (got.job || (id && got.fresh ? id : '')));
+    if (!got) return null;
+    const ask = j && (await this.asked(t)).find(a => a.jobs.some(x => x.id === j.id));
+    return {
+      ...got,
+      ...(j ? { made: { title: j.title, by: j.by ?? null, at: j.landed ?? '' } } : {}),
+      ...(ask ? { ask: { n: ask.n, text: ask.text, at: ask.at, state: ask.state } } : {}),
+    };
+  }
+
   /* ---------- checks ---------- */
   // The newest run of each check anyone ran, with what it said is wrong. later: files changed after it, so it may be out of date.
   async checks(t) {
@@ -463,6 +493,13 @@ export class Ide {
     if (what === 'since') return json(await this.since(t, id));
     if (what === 'was') return json(await this.was(t, id, p));
     if (what === 'checks') return json(await this.checks(t));
+    if (what === 'why') return json((await this.why(t, id, p, Math.floor(+q.get('line')))) ?? {});
+    if (what === 'asked')
+      return json(
+        q.has('job')
+          ? { files: await filesOf(a => git(this.place(t).dir, a), this.jobsOf().jobs(t), q.get('job')) }
+          : { asks: await this.asked(t) },
+      );
     if (what === 'search')
       return json(
         await this.search(
@@ -490,6 +527,14 @@ export class Ide {
         ...(b.id === undefined ? {} : { id: String(b.id) }),
       });
     if (b.do === 'look') return this.look(t, String(b.place ?? ''));
+    if (b.do === 'takeback') {
+      const a = (await this.asked(t)).find(x => x.n === +b.n);
+      if (!a) throw err('Nothing came of that yet.');
+      return {
+        title: `Take back: ${a.jobs.length === 1 ? a.jobs[0].title : `what #${a.n} asked for`}`,
+        words: takeBack(a),
+      };
+    }
     throw err('Bad request');
   }
 }

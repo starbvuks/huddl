@@ -1071,7 +1071,7 @@ function foot() {
     st = d?.dirty ? (d.saving ? 'Saving' : 'Not saved') : '';
   setHtml(
     el,
-    `${c?.repo ? (hub.place ? `<span class="fBit">${ui['git-branch']}<span class="cut">${esc(p?.branch ?? '')}</span></span>` : `<button class="fBit" data-do="codeBranch" data-tip="Branches">${ui['git-branch']}<span class="cut">${esc(c.branch || 'No branch')}</span></button>`) : ''}${n ? `<button class="fBit" data-ide="show" data-t="changes">${n} changed</button>` : ''}${!hub.place && c?.ahead && !c.own ? `<button class="fBit" data-do="codePush" data-tip="Send ${c.ahead} ${c.ahead === 1 ? 'commit' : 'commits'} to where this project is shared">${ui['arrow-up-from-line']}${c.ahead}</button>` : ''}${bad ? `<button class="fBit bad" data-ide="show" data-t="checks">${ui['circle-alert']}${bad} ${bad === 1 ? 'problem' : 'problems'}</button>` : ''}<span class="grow"></span>${d?.state === 'text' && i ? `${st ? `<button class="fBit" data-ide="save" data-tip="Save">${st}</button>` : ''}<button class="fBit fAt" data-ide="line" data-tip="Go to a line">${where(i)}</button><span class="fBit fLang">${esc(typeName(d.path))}</span>` : ''}`,
+    `${c?.repo ? (hub.place ? `<span class="fBit">${ui['git-branch']}<span class="cut">${esc(p?.branch ?? '')}</span></span>` : `<button class="fBit" data-do="codeBranch" data-tip="Branches">${ui['git-branch']}<span class="cut">${esc(c.branch || 'No branch')}</span></button>`) : ''}${n ? `<button class="fBit" data-ide="show" data-t="changes">${n} changed</button>` : ''}${!hub.place && c?.ahead && !c.own ? `<button class="fBit" data-do="codePush" data-tip="Send ${c.ahead} ${c.ahead === 1 ? 'commit' : 'commits'} to where this project is shared">${ui['arrow-up-from-line']}${c.ahead}</button>` : ''}${bad ? `<button class="fBit bad" data-ide="show" data-t="checks">${ui['circle-alert']}${bad} ${bad === 1 ? 'problem' : 'problems'}</button>` : ''}<span class="grow"></span>${d?.state === 'text' && i ? `${because.w && whySays(because.w) ? `<button class="fBit fWhy" data-ide="why" data-tip="What this line is for">${ui['message-circle']}<span class="cut">${esc(whySays(because.w))}</span></button>` : ''}${st ? `<button class="fBit" data-ide="save" data-tip="Save">${st}</button>` : ''}<button class="fBit fAt" data-ide="line" data-tip="Go to a line">${where(i)}</button><span class="fBit fLang">${esc(typeName(d.path))}</span>` : ''}`,
   );
 }
 const where = i =>
@@ -1080,8 +1080,32 @@ const where = i =>
     : i.many > 1
       ? `${i.many} cursors`
       : `Line ${i.line}, ${i.col}`;
+// Which words of the user the line under the cursor was written for. Asked once the cursor rests, and only for what is saved.
+const because = { k: '', w: null, t: 0 };
+let whySays = () => '',
+  whyPage = null;
+const wonder = (d, i) => {
+  const k = `${d.place}\n${d.path}\n${i.line}\n${d.rev ?? d.hash ?? ''}`;
+  if (k === because.k) return;
+  clearTimeout(because.t);
+  because.k = k;
+  if (!d.dirty)
+    because.t = setTimeout(async () => {
+      whyPage ??= await import('./asked.js');
+      whySays = whyPage.whySays;
+      const w = await whyPage.whyOf(hub.id, d.place, d.path, i.line, d.rev ?? d.hash ?? '');
+      if (because.k !== k) return;
+      because.w = w;
+      foot();
+    }, 350);
+  else if (because.w) {
+    because.w = null;
+    foot();
+  }
+};
 hub.at = (d, i) => {
   if (d !== hub.front()) return;
+  wonder(d, i);
   const b = at('.fAt');
   if (b) {
     b.textContent = where(i);
@@ -1252,6 +1276,7 @@ const g_ = b => b.closest('.ideWin')?.dataset.g ?? wins.on,
     ...T.SIDE,
     quick: () => quick(),
     line: () => quick(':'),
+    why: b => because.w && whyPage.whyCard(b, because.w),
     dock: b => flipDock(b.dataset.k),
     arrange,
     tool: b => {

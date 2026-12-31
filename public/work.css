@@ -1012,3 +1012,107 @@
     transition: none;
   }
 }
+/* ---------- what you asked for ---------- */
+.asBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 4px 10px;
+}
+.asBar .chip {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.asDo .btn {
+  height: 28px;
+  padding: 0 10px;
+}
+.asBar .chip .n {
+  margin-left: 5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.asRow summary {
+  align-items: flex-start;
+}
+.asRow summary > .lamp {
+  margin-top: 2px;
+}
+.asRow summary small,
+.asWhy small {
+  color: var(--faint);
+}
+.job .asWords {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.asRow[open] .asWords {
+  display: block;
+  white-space: pre-line;
+}
+.asFaces {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+.asJob {
+  align-items: flex-start;
+}
+.asJob > .lamp {
+  margin-top: 2px;
+}
+.asFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 5px;
+}
+.asFile {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 12px;
+}
+.asFile i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.asDo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.asWhy {
+  width: min(360px, calc(100vw - 32px));
+  padding: 10px 12px 12px;
+}
+.asWhy p {
+  margin: 3px 0 8px;
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.asBy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+}
+.fWhy {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.fBit.fWhy .cut {
+  max-width: 420px;
+}
+.asRow.gone .asWords {
+  color: var(--faint);
+  text-decoration: line-through;
+}

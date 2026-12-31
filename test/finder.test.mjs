@@ -226,24 +226,21 @@ describe('looking around', () => {
     let turn = 0;
     const say = (names, stay) =>
         `console.log(${JSON.stringify(JSON.stringify({ projects: names.map(n => ({ path: path.join(home, n), when: 1, sure: true })) }))});setTimeout(() => {}, ${stay})`,
-      f = made(() => startOwn('-e', [turn++ ? say(['Old One', 'Late One'], 0) : say(['Old One'], 300)])),
-      now = Date.now;
+      f = made(() => startOwn('-e', [turn++ ? say(['Old One', 'Late One'], 0) : say(['Old One'], 300)]));
     const going = f.look(0);
-    try {
-      Date.now = () => now() + 20_000; // it has been looking for a while
-      assert.ok((await f.search('late one')).looking);
-      await going;
-      let got = { looking: true, rows: [] };
-      for (let i = 0; i < 100 && got.looking; i++) {
-        got = await f.search('late one');
-        await new Promise(r => setTimeout(r, 30));
-      }
-      assert.equal(got.rows[0]?.name, 'Late One');
-      assert.equal(turn, 2);
-    } finally {
-      Date.now = now;
-      rmSync(path.join(home, 'places.json'), { force: true });
+    await new Promise(r => setTimeout(r, 5));
+    assert.ok((await f.search('late one')).looking);
+    await going;
+    let got = { looking: true, rows: [] };
+    for (let i = 0; i < 100 && got.looking; i++) {
+      got = await f.search('late one');
+      await new Promise(r => setTimeout(r, 30));
     }
+    assert.equal(got.rows[0]?.name, 'Late One');
+    for (let i = 0; i < 5; i++) await f.search('nothing like it');
+    assert.equal(turn, 3, 'one more for words nothing fits, however often the page asks');
+    await f.look(0);
+    rmSync(path.join(home, 'places.json'), { force: true });
   });
   test('a folder, what is in it, and the way back', async () => {
     const f = made(),
