@@ -71,6 +71,13 @@ export class Finder {
         }
         if (x.projects) got.projects.push(...x.projects);
         if (x.folders) got.folders.push(...x.folders);
+        // What is new is there at once, not only when all drives are through.
+        if (!first)
+          for (const p of x.projects ?? []) {
+            const was = this.#found.projects.findIndex(y => y.path === p.path);
+            if (was < 0) this.#found.projects.push(p);
+            else this.#found.projects[was] = p;
+          }
         if (x.opened) got.opened = x.opened;
         if (x.drives) Object.assign(got, { drives: x.drives, net: x.net });
         this.#places = null;

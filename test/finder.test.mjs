@@ -188,6 +188,21 @@ describe('looking around', () => {
       ]),
       begin: begin ?? (() => startOwn('-e')),
     });
+  test('a project made since the last look is there before all of it has been looked through again', async () => {
+    let turn = 0;
+    const say = (names, stay) =>
+        `console.log(${JSON.stringify(JSON.stringify({ projects: names.map(n => ({ path: path.join(home, n), when: 1, sure: true })) }))});setTimeout(() => {}, ${stay})`,
+      f = made((_file, _args) => startOwn('-e', [turn++ ? say(['Brand New'], 4000) : say(['Old One'], 0)])),
+      has = async name => (await f.search(name)).rows.some(r => r.name === name);
+    await f.look(0);
+    assert.ok(await has('Old One'));
+    assert.ok(!(await has('Brand New')));
+    f.look(0);
+    for (let i = 0; i < 60 && !(await has('Brand New')); i++) await new Promise(r => setTimeout(r, 50));
+    const got = await f.search('Brand New');
+    assert.ok(got.looking && got.rows[0].name === 'Brand New');
+    assert.ok(await has('Old One'), 'what was known stays');
+  });
   test('a folder, what is in it, and the way back', async () => {
     const f = made(),
       d = await f.browse(path.join(home, 'dev'));

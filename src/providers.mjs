@@ -8,7 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { ENGINE, HOME, WIN, start, run, end, has, working, yields } from './platform.mjs';
-import { fromAcp, fromClaude, fromCodex } from './native.mjs';
+import { askedAs, fromAcp, fromClaude, fromCodex, alike } from './native.mjs';
 import { Ear, Terms, cursorHome, hook } from './ears.mjs';
 import { holds, sharesDoor } from './holders.mjs';
 import { Totals, add, ofAcp, ofClaude, ofCursor, totalsOfClaude, turnOfClaude } from './counts.mjs';
@@ -1179,6 +1179,7 @@ class RpcAgent {
       held: 0,
       used: null,
       calls: new Map(),
+      asked: [],
       stop: () => this.abort(),
     };
     this.active = t;
@@ -1650,6 +1651,7 @@ const codexRpc = (cwd, all = false, closed = false) =>
       }
       if (m.method === 'mcpServer/elicitation/request' && p.mode !== 'url') {
         const a = await this.ask(t, fromCodex(m.method, p, null, t.seat.web), `ask${m.id}`, { deaf: true });
+        if (a.yes) t.asked.push({ key: `ask${m.id}`, server: p.serverName, with: alike(p._meta?.tool_params) });
         return { result: { action: a.yes ? 'accept' : 'decline', content: a.yes ? {} : null, _meta: null } };
       }
       return no;
@@ -1719,9 +1721,9 @@ const codexRpc = (cwd, all = false, closed = false) =>
         if (m.method === 'item/started' && i) up.calls.set(i.id, i);
         if (m.method === 'item/completed' && i) {
           up.calls.delete(i.id);
-          up.seat.over?.(i.id, {
-            ok: !['failed', 'declined'].includes(i.status),
-            out: i.aggregatedOutput ?? '',
+          up.seat.over?.(askedAs(up.asked, i) ?? i.id, {
+            ok: !['failed', 'declined'].includes(i.status) && !i.error,
+            out: i.aggregatedOutput ?? i.error?.message ?? (i.result?.content ?? []).map(c => c.text ?? '').join('\n'),
             ...(i.exitCode === null || i.exitCode === undefined ? {} : { code: i.exitCode }),
           });
         }

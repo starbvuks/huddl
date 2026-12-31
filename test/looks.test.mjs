@@ -13,7 +13,7 @@ test('a command that only looks is told from one that does something', () => {
     'command -v node',
     'cat "my file.txt"',
     'echo hi 2>&1',
-    'ls a\\ b',
+    ...(process.platform === 'win32' ? [] : ['ls a\\ b']), // there it is part of a path
   ])
     assert.equal(looks(c), true, c);
   for (const c of [

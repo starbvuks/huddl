@@ -16,6 +16,7 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 - Far fewer tests run. When something comes in, only the checks it can have to do with are tried right away. The rest is tried once nothing new came in for eight minutes, or after 45 minutes at the latest. Checks that name the same test files are one run, a file is run once, and what held as part of a bigger run on the same code is not run again.
 
 ### Fixed
+- What a Codex model did in the browser or with another tool stayed "running" until its whole turn was over, and what came of it was lost. Each step now ends when it ends and shows its result.
 - On Windows, names of files and folders were shown with their whole path in several places, and commands with the whole path of PowerShell.
 - On Windows, a command that failed in PowerShell could count as done, saving failed while another program held the file, and a tool installed after Huddl was only found after a restart.
 - On Windows, risky PowerShell and cmd commands are asked about like the ones on a Mac, editing keeps the line ends of a file, the Preview finds the servers of a project, and folders with spaces open in File Explorer.

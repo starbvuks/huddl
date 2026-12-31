@@ -7,7 +7,7 @@ import { Desk } from '../src/desk.mjs';
 import { Thread } from '../src/thread.mjs';
 import { Skills } from '../src/skills.mjs';
 import { cursorPick, Warm } from '../src/providers.mjs';
-import { edited, fromAcp, fromClaude, fromCodex, other } from '../src/native.mjs';
+import { askedAs, edited, fromAcp, fromClaude, fromCodex, other, alike } from '../src/native.mjs';
 
 async function desk(t, access = 'ask') {
   const dir = await mkdtemp(path.join(import.meta.dirname, '.tmp-'));
@@ -332,4 +332,19 @@ test('whoever only hears "rejected" still learns why nothing was written', async
   assert.equal((await x.d.permit('t', 'ann', { ...q, key: 'b', deaf: true })).yes, false);
   assert.equal(news().length, 1);
   assert.match(news()[0].text, /a\.txt was not written/);
+});
+
+test('a finished tool call of Codex finds the step it was asked as', () => {
+  const asked = [
+      { key: 'ask1', server: 'neo', with: alike({ code: 'a', n: { y: 1, x: 2 } }) },
+      { key: 'ask2', server: 'neo', with: alike({ code: 'b' }) },
+      { key: 'ask3', server: 'notes', with: alike(undefined) },
+    ],
+    did = (server, args, type = 'mcpToolCall') => askedAs(asked, { type, id: 'call', server, arguments: args });
+  assert.equal(did('neo', { code: 'b' }, 'commandExecution'), null);
+  assert.equal(did('neo', { code: 'c' }), null, 'two are open and it is neither');
+  assert.equal(did('neo', { n: { x: 2, y: 1 }, code: 'a' }), 'ask1');
+  assert.equal(did('neo', { code: 'b', more: true }), 'ask2', 'the only one left there');
+  assert.equal(did('notes', { q: 1 }), 'ask3');
+  assert.equal(asked.length, 0);
 });

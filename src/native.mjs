@@ -125,6 +125,24 @@ export function fromCodex(method, p, item, web = true) {
     name = m.tool_name ?? m.tool ?? String(p.message ?? '').match(/tool "([^"]+)"/)?.[1] ?? 'use';
   return other(p.serverName ?? '', name, m.tool_params ?? m.tool_params_display ?? p.message ?? {}, web);
 }
+// Codex asks for a tool of a connection under a number of its own, and says how it went under another. They belong together when the connection and what it was given are the same.
+const sorted = x =>
+  x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.fromEntries(
+        Object.keys(x)
+          .sort()
+          .map(k => [k, sorted(x[k])]),
+      )
+    : x;
+export const alike = x => JSON.stringify(sorted(x) ?? null);
+/** Takes out of `asked` what this finished call was asked as, and answers its key. */
+export function askedAs(asked, item) {
+  if (item.type !== 'mcpToolCall') return null;
+  const its = asked.filter(a => a.server === item.server),
+    hit = its.find(a => a.with === alike(item.arguments)) ?? (its.length === 1 ? its[0] : null);
+  if (hit) asked.splice(asked.indexOf(hit), 1);
+  return hit?.key ?? null;
+}
 // Kimi, Cursor and OpenCode: what the request says, on top of what the tool call said so far.
 export function fromAcp(c, web = true) {
   let raw = c.rawInput ?? {};

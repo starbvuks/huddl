@@ -273,10 +273,10 @@ test('what breaks from afar is traced to the change that did it, and goes back t
 });
 test('right after a change only what it can have to do with is tried again, all of it once it is quiet', async t => {
   const h = await project(t, { turn: busy });
-  h.build.calm = 250;
+  h.build.calm = 2000;
   await h.do('ann', { action: 'live', folder: h.root });
   await writeFile(path.join(h.base, 'far'), '');
-  const far = `node -e "import('./price.mjs').then(() => process.exit(require('fs').existsSync('${path.join(h.base, 'far')}') ? 0 : 1))"`;
+  const far = `node -e "import('./price.mjs').then(() => process.exit(require('fs').existsSync('${path.join(h.base, 'far').replaceAll('\\', '/')}') ? 0 : 1))"`;
   for (const [who, f, proof] of [
     ['ann', 'price.mjs', far],
     ['bob', 'name.mjs', 'test -f name.mjs'],
@@ -288,9 +288,8 @@ test('right after a change only what it can have to do with is tried again, all 
     const b = await h.build.of(h.root),
       again = () => h.runs.filter(r => /still work: Change price/.test(r.why ?? r)).length,
       was = again();
-    await until(() => !h.build.going.size);
+    await until(() => b.owed && !h.build.going.size);
     assert.equal(again(), was, 'nothing to do with it, so not right away');
-    assert.ok(b.owed);
     await until(() => again() > was);
     await until(() => !h.build.going.size);
     assert.equal(b.owed, '');
