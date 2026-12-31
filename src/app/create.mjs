@@ -37,7 +37,7 @@ import { Pins } from '../pins.mjs';
 import { browse, has, refresh } from '../platform.mjs';
 import * as project from '../project.mjs';
 import { Mirrors } from '../mirror.mjs';
-import { Providers, keepBook, onPaid } from '../providers.mjs';
+import { Providers, keepBook, onPaid, steady } from '../providers.mjs';
 import { Queue } from '../queue.mjs';
 import { Recall } from '../recall.mjs';
 import { Rooms, soul } from '../rooms.mjs';
@@ -393,10 +393,11 @@ function makeMeters(app, { data }) {
     file: path.join(data, 'usage.json'),
     counts: () => app.answers.count(),
     tell,
-    codex: async () => {
-      await providers.rpc.codex.ensure();
-      return providers.rpc.codex.call('account/rateLimits/read', null);
-    },
+    codex: () =>
+      steady(async () => {
+        await providers.rpc.codex.ensure();
+        return providers.rpc.codex.call('account/rateLimits/read', null);
+      }),
   });
   const { usage } = app;
   providers.rpc.codex.onLimits = d => usage.heard(d);

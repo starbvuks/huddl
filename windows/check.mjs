@@ -98,7 +98,17 @@ const shot = async name => {
 async function open() {
   spawn(exe, ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref();
   await until(up, 30_000, 'the room did not answer');
-  browser = await until(() => chromium.connectOverCDP('http://127.0.0.1:9333'), 20_000, 'no window to connect to');
+  browser = await until(
+    () => chromium.connectOverCDP('http://127.0.0.1:9333'),
+    20_000,
+    'no window to connect to',
+  ).catch(async e => {
+    await desktop('no-window');
+    const who = await ps(
+      '(Get-NetTCPConnection -LocalPort 9333,4749 -ErrorAction SilentlyContinue | ForEach-Object { "$($_.LocalPort) $($_.State) $((Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).Name)" }) -join \'; \'; (Get-Process Huddl,codex,node,powershell,cmd -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Id) $($_.MainWindowTitle)" }) -join \'; \'',
+    );
+    throw new Error(`${e.message}. Ports and programs: ${who}`);
+  });
   const at = () =>
       browser
         .contexts()[0]

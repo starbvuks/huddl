@@ -23,7 +23,7 @@ process.stdin.on('data', d => { s += d; let i; while ((i = s.indexOf('\\n')) >= 
   if (m.id !== undefined) console.log(JSON.stringify({ id: m.id, result: { data: [{ model: 'gpt-x', displayName: 'GPT-6.3-Astra', supportedReasoningEfforts: [{ reasoningEffort: 'high' }], defaultReasoningEffort: 'high' }] } })); } });
 `;
 const unix = { skip: process.platform === 'win32' && 'a script cannot stand in for a program there' };
-async function ask(t, has) {
+async function ask(t, has, first = _p => {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'codex-start-')),
     log = path.join(dir, 'log'),
     was = { ...process.env };
@@ -45,6 +45,7 @@ async function ask(t, has) {
     delete process.env.FAKE_CODEX;
     rmSync(dir, { recursive: true, force: true });
   });
+  first(p);
   const [codex] = await p.catalog([], ['codex']),
     runs = readFileSync(log, 'utf8')
       .trim()
@@ -80,6 +81,22 @@ test('when it does not start at all, its own reason is what people read', unix, 
   const { codex, runs } = await ask(t, { dies: 'Error: this version is too old' });
   assert.equal(codex.error, 'this version is too old');
   assert.equal(runs.length, 1, 'nothing to leave out, so no second try');
+});
+
+test('started anew in the middle of being asked, as after a sign-in, it is asked again', unix, async t => {
+  const { codex, runs } = await ask(t, {}, p => {
+    const { start } = p.rpc.codex;
+    let once = true;
+    p.rpc.codex.start = function () {
+      const up = start.call(this);
+      if (once) setTimeout(() => p.renew(), 60);
+      once = false;
+      return up;
+    };
+  });
+  assert.equal(codex.error, undefined);
+  assert.equal(codex.models.length, 1);
+  assert.ok(runs.length >= 1);
 });
 
 test('settings Codex cannot read are named too', unix, async t => {

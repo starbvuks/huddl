@@ -17,6 +17,7 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 ### Fixed
 - Codex starts again next to an older version, plugins and tools with a dot or a space in their name. Before, it said "its process stopped", and had no models and no usage.
 - Codex installs on Windows computers where its own installer ends with "The property 'OSArchitecture' cannot be found".
+- Right after signing in, the models show up at once. Before, the list could come back empty until the next look.
 - One AI that never answers no longer holds up the list of models of all the others.
 - All nine tabs of the panel fit in a small window.
 

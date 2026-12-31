@@ -47,6 +47,15 @@ const within = (ms, what, p) => {
     }),
   ]).finally(() => clearTimeout(t));
 };
+/** Asks again when the tool was started anew in the middle of it, as happens right after somebody signed in. */
+export const steady = async (ask, tries = 4) => {
+  for (let n = 1; ; n++)
+    try {
+      return await ask();
+    } catch (e) {
+      if (!e.renewed || n >= tries) throw e;
+    }
+};
 const CHATS = ['threads', 'backups', 'recall', 'guests.json', 'ears', 'spend'],
   chats = () => CHATS.map(d => path.join(claude.briefs, d));
 const SEALED = () => ({
@@ -997,13 +1006,13 @@ class Rpc {
     child.stderr.on('data', d => {
       if (!up) last = (last + d).slice(-4000);
     });
-    const gone = why => {
+    const gone = (why, renewed = false) => {
       if (this.child !== child) return;
       this.child = this.ready = null;
       this.generation++;
       this.known.clear();
       this.terms?.end();
-      const e = new Error(why);
+      const e = Object.assign(new Error(why), { renewed });
       for (const p of this.pending.values()) p.reject(e);
       for (const t of this.turns.values()) t.reject(e);
       this.pending.clear();
@@ -1056,7 +1065,7 @@ class Rpc {
   renew(why = 'it is started again') {
     const c = this.child;
     if (!c) return;
-    this.gone(why);
+    this.gone(why, true);
     end(c);
   }
   // Asks the room on behalf of whoever is talking. While the user thinks, the clock of that turn stands still.
@@ -2516,7 +2525,7 @@ export class Providers {
     return Promise.all(
       Object.entries(load).map(async ([id, fn]) => {
         try {
-          const models = await within(2 * ASK_MS, 'it does not answer', fn());
+          const models = await within(2 * ASK_MS, 'it does not answer', steady(fn));
           if (!models.length) throw new Error('it names no models');
           return { id, name: names[id], models };
         } catch (e) {
