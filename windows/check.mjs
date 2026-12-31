@@ -289,9 +289,18 @@ if (part === 'update') {
   // The rest needs a window the check can reach, so Huddl is opened again by hand.
   const again = async v => {
     offered = v;
-    await ps('Get-Process Huddl | Stop-Process -Force');
-    await until(async () => (await running()) === '0', 15_000, 'Huddl was still running');
-    await open();
+    const anew = async () => {
+      await ps('Get-Process Huddl | Stop-Process -Force');
+      await until(async () => (await running()) === '0', 15_000, 'Huddl was still running');
+      await open();
+    };
+    // What brings the old version back opens Huddl itself, maybe at this very moment. Then that one is there, which the
+    // check cannot reach, and it is ended and opened once more.
+    await anew().catch(async e => {
+      if (!(await up())) throw e;
+      console.log('      Huddl had opened itself meanwhile, so it is opened once more');
+      await anew();
+    });
     await wait(1500);
     await past();
     await button(v);
