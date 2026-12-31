@@ -43,6 +43,10 @@ function cardOf(t, ask) {
     says = failedSays(w);
     end = btn(t.id, w.failed === 'signout' ? (w.change ? 'change' : 'leave') : 'connect', 'Try again', 'main');
     more = `<p class="why">${esc(w.why)}</p><div class="then">${w.failed === 'signout' ? '' : btn(t.id, 'window', 'Use a window instead')}${btn(t.id, 'cancel', 'Leave it', w.failed === 'signout' ? '' : 'plain')}</div>`;
+  } else if (s.id === 'mute') {
+    says = `You are signed in, but ${name} does not start for Huddl yet`;
+    end = btn(t.id, 'update', `Update ${name}`, 'main');
+    more = `<p class="why">${esc(t.mute)}</p><div class="then">${btn(t.id, 'check', 'Try again')}</div>`;
   } else if (t.ready) {
     says = u?.held
       ? esc(heldSays(u))
@@ -95,7 +99,12 @@ function moreOf(t, tell, ask) {
     },
     change = { label: 'Use another account', icon: ui['arrow-left-right'], run: () => ask(t.id, 'change') },
     leave = { label: 'Sign out', icon: ui['log-out'], bad: true, run: () => ask(t.id, t.out ? 'leave' : 'how') };
-  return [again, ...(t.out ? [change] : []), '-', leave];
+  const update = {
+    label: 'Get the newest version',
+    icon: ui.download ?? ui['rotate-cw'],
+    run: () => tell(t.id, 'update'),
+  };
+  return [again, update, ...(t.out ? [change] : []), '-', leave];
 }
 /** How long until the next look: soon while somebody is signing in, and rarely once everything is in place. */
 const pause = (list, ready) => (list.some(t => t.way && t.way.step !== 'failed') ? 1200 : ready ? 6000 : 2500);
@@ -112,6 +121,13 @@ export function connections(box, onChange = () => {}) {
     going = new Set(), // who is signing in
     el = id => box.querySelector(`[data-t="${id}"]`);
 
+  const check = () =>
+    api('setup', { do: 'check' }).then(
+      catalog => {
+        S.catalog = catalog;
+      },
+      () => {},
+    );
   const draw = () => {
     for (const t of list) {
       const html = cardOf(t, asks[t.id]);
@@ -157,12 +173,7 @@ export function connections(box, onChange = () => {}) {
       .map(t => t.id)
       .join();
     // The list of models may be another one now. While nobody is ready it is asked for again every time.
-    if (wasReady !== null && (done || !ready || ready !== wasReady))
-      api('setup', { do: 'check' })
-        .then(catalog => {
-          S.catalog = catalog;
-        })
-        .catch(() => {});
+    if (wasReady !== null && (done || !ready || ready !== wasReady)) check();
     wasReady = ready;
     onChange(list);
     timer = setTimeout(look, pause(list, ready));
@@ -209,6 +220,7 @@ export function connections(box, onChange = () => {}) {
       delete asks[id];
       return tell(id, act.slice(3));
     }
+    if (act === 'check') return void check().then(look);
     tell(id, act).finally(() => {
       button.disabled = false;
     });

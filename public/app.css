@@ -3379,23 +3379,6 @@ button.lead::before {
 .link .face {
   --c: var(--dim);
 }
-.pc .drag {
-  -webkit-app-region: drag;
-  user-select: none;
-}
-.pc .drag :is(button, input, h1, .tabs, [role="tablist"]) {
-  -webkit-app-region: no-drag;
-}
-.pc {
-  --controls: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
-  --font: InterV, "Segoe UI Variable Text", "Segoe UI", sans-serif;
-  --mono: "Cascadia Mono", Consolas, monospace;
-}
-.pc #room > .top,
-.pc .noroom header.top,
-.pc #settings .page > .top {
-  padding-right: calc(var(--controls) + 8px);
-}
 @font-face {
   font-family: InterV;
   src: url(/vendor/inter.woff2) format("woff2");
@@ -3442,9 +3425,6 @@ button.lead::before {
   font-size: 11px;
   margin-right: 5px;
   vertical-align: -1px;
-}
-.pc .direct header.top {
-  padding-right: calc(var(--controls) + 8px);
 }
 .dm .hit > .badge {
   position: static;
@@ -3536,19 +3516,87 @@ button.lead::before {
   align-items: center;
   gap: 6px;
 }
-#reader {
-  position: absolute;
+/* What is opened lies over the app in a window of its own. */
+.lifted {
+  position: fixed;
   inset: 0;
-  z-index: 8;
+  z-index: 36;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --side: 0px;
+  --foot: 0px;
+  --wide: calc(100vw - 144px);
+  --high: calc(100vh - 64px);
+  background: rgb(0 0 0 / 0.42);
+  animation: dim 0.16s ease-out;
+}
+.lifted[hidden],
+.lifted:has(> #reader[hidden]) {
+  display: none;
+}
+#reader,
+.ez-win {
+  position: relative;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
+  width: min(1180px, var(--wide));
+  height: var(--high);
+  overflow: hidden;
+  border-radius: 14px;
   background: var(--bg);
+  box-shadow: var(--float);
+  outline: 0;
+  animation: lift 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-/* What is under it is gone meanwhile. Themes of glass would show both. */
-#main:has(> :is(#reader, #easel):not([hidden])) > :not(#reader, #easel),
-#main:has(> #reader:not([hidden])) > #easel {
+#reader[hidden] {
+  display: none;
+}
+/* Around a picture it is as large as the picture can be: 52 for the bar, 48 around it. */
+:is(#reader, .ez-win).shaped {
+  width: clamp(
+    min(720px + var(--side), var(--wide)),
+    min((var(--high) - 100px - var(--foot)) * var(--a) + 48px + var(--side), var(--pw) + 48px + var(--side)),
+    var(--wide)
+  );
+  height: clamp(
+    min(460px, var(--high)),
+    min((var(--wide) - 48px - var(--side)) / var(--a) + 100px + var(--foot), var(--ph) + 100px + var(--foot)),
+    var(--high)
+  );
+}
+.ez-win.withnotes {
+  --side: 300px;
+}
+.ez-win.versed {
+  --foot: 60px;
+}
+#reader.coming {
   visibility: hidden;
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@media (max-width: 900px) {
+  .lifted {
+    --wide: calc(100vw - 24px);
+    --high: calc(100vh - 24px);
+  }
+}
+@media (max-width: 724px) {
+  .ez-win.withnotes {
+    --side: 0px;
+    height: var(--high);
+  }
 }
 #reader .top {
   border-bottom: 1px solid var(--line);
@@ -3563,9 +3611,6 @@ button.lead::before {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-.pc .noroom #reader .top {
-  padding-right: calc(var(--controls) + 14px);
 }
 .pages {
   flex: 1;
@@ -3775,8 +3820,21 @@ article .center {
     display: block;
     overflow: visible;
   }
+  #side,
+  #main,
+  #room {
+    display: none;
+  }
+  .lifted,
   #reader {
     position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    box-shadow: none;
+    background: none;
+    animation: none;
   }
   #reader .top,
   .pages nav {
@@ -4669,62 +4727,91 @@ button.purpose:hover {
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
-#easel {
-  position: absolute;
-  inset: 0;
-  z-index: 8;
-  container-type: inline-size;
+#easel .top {
   display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-#easel > header {
+  align-items: center;
+  flex: none;
+  height: var(--head);
   gap: 10px;
   padding: 0 14px;
   border-bottom: 1px solid var(--line);
 }
-#easel > header b {
+#easel .top b {
   font-weight: 550;
-  margin-left: 6px;
-}
-#easel > header small {
   flex: 0 1 auto;
 }
-.pc .noroom #easel > header {
-  padding-right: calc(var(--controls) + 14px);
+#easel .top small {
+  flex: 0 1 auto;
+}
+#easel .ez-n {
+  flex: none;
+  white-space: nowrap;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+#easel .ez-notes {
+  min-width: 34px;
+  justify-content: center;
+}
+#easel .ez-notes[aria-pressed="true"] {
+  background: var(--fill-2);
+}
+#easel .top > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+#easel .top > div:last-child,
+#easel .top > .zoomer,
+#reader .zoomer {
+  flex: none;
+  gap: 0;
+}
+#easel .top > div:last-child {
+  gap: 10px;
+}
+.lifted .zoomer {
+  position: static;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.ez-go {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  border-radius: 50%;
+  font-size: 18px;
+  background: var(--pop);
+  box-shadow: var(--float);
+}
+.ez-go.next {
+  left: auto;
+  right: 16px;
+}
+.ez-go:hover {
+  background: color-mix(in srgb, var(--text) 8%, var(--pop));
+}
+.ez-go:disabled {
+  visibility: hidden;
+}
+@media (max-width: 900px) {
+  .ez-go {
+    top: auto;
+    bottom: 24px;
+  }
 }
 .easel-in {
   flex: 1;
   min-height: 0;
   display: flex;
-}
-.easel-in nav {
-  width: 196px;
-  flex: none;
-  border-right: 1px solid var(--line);
-  padding: 8px;
-}
-.easel-in nav button {
-  position: relative;
-  display: block;
-  width: 100%;
-  padding: 7px 34px 7px 10px;
-  border-radius: 8px;
-}
-.easel-in nav button:hover {
-  background: var(--fill);
-}
-.easel-in nav [aria-current] {
-  background: var(--fill-2);
-}
-.easel-in nav b {
-  font-weight: 500;
-  display: block;
-}
-.easel-in nav .notes {
-  position: absolute;
-  right: 10px;
-  top: 9px;
 }
 .wallbox {
   flex: 1;
@@ -4831,8 +4918,11 @@ button.purpose:hover {
 .draft .ends {
   padding: 2px;
 }
+.easel-in > aside[hidden] {
+  display: none;
+}
 .easel-in > aside {
-  width: 308px;
+  width: 300px;
   flex: none;
   border-left: 1px solid var(--line);
   display: flex;
@@ -4902,22 +4992,6 @@ button.purpose:hover {
     background: var(--fill-2);
   }
 }
-@media (max-width: 1000px) {
-  .easel-in nav {
-    display: none;
-  }
-  .easel-in > aside {
-    width: 260px;
-  }
-  .wall {
-    padding: 16px;
-  }
-}
-@container (max-width: 53.75rem) {
-  .easel-in nav {
-    display: none;
-  }
-}
 @container (max-width: 43.75rem) {
   .easel-in {
     flex-direction: column;
@@ -4928,7 +5002,7 @@ button.purpose:hover {
     border-left: 0;
     border-top: 1px solid var(--line);
   }
-  #easel > header small {
+  #easel .top small {
     display: none;
   }
 }
@@ -5059,7 +5133,7 @@ button.purpose:hover {
   gap: 0;
 }
 .tabs.many button {
-  padding: 0 7px;
+  padding: 0 6px;
 }
 .tabs.many [aria-selected="true"] {
   padding: 0 9px 0 8px;
@@ -5370,6 +5444,8 @@ button.purpose:hover {
   box-shadow: var(--float);
 }
 .zoomer .num {
+  padding: 0;
+  text-align: center;
   min-width: 44px;
   height: 26px;
   font-size: 12px;
@@ -7429,6 +7505,7 @@ span.cold {
   --s: #34b27b;
 }
 .stand.out,
+.stand.mute,
 .stand.full {
   --s: #d99a2b;
 }

@@ -1,5 +1,5 @@
 // The Files tab: everything this thread and its rooms made, newest first, so nothing gets lost in the talk.
-import { stage } from './stage.js';
+import { shaped, stage } from './stage.js';
 import { ib, loader, S, $, esc, ui, note, ago, api, setHtml, store } from './core.js';
 import { plain } from './paper.js';
 import { closeReport, openReport } from './reports.js';
@@ -237,21 +237,31 @@ export function hang(at, name, top_ = top(`<b class="cut">${esc(name)}</b><span 
   talk?.close();
   setHtml(
     $('reader'),
-    `${top_}<div class="wallbox"><div class="wall"><div class="sheetframe"><img src="${esc(at)}" alt="${esc(name)}" draggable="false"></div></div><div class="zoomer"></div></div>`,
+    `${top_}<div class="wallbox"><div class="wall"><div class="sheetframe"><img src="${esc(at)}" alt="${esc(name)}" draggable="false"></div></div></div>`,
   );
   $('reader').hidden = false;
+  $('reader').classList.add('shaped', 'coming');
   const box = $('reader').querySelector('.wall'),
     img = box.querySelector('img'),
+    bar = document.createElement('div'),
     s = stage({
       box,
       inner: img.parentElement,
-      bar: box.nextElementSibling,
+      bar,
       dims: () => ({ w: img.naturalWidth, h: img.naturalHeight, most: 1 }),
       whole: true,
     });
+  bar.className = 'zoomer';
+  $('reader').querySelector('.top .grow').after(bar);
   s.drags = true;
-  img.onload = () => s.fit();
-  s.fit();
+  const here = () => {
+    shaped($('reader'), { w: img.naturalWidth, h: img.naturalHeight });
+    $('reader').classList.remove('coming');
+    s.fit();
+  };
+  img.onload = here;
+  if (img.complete) here();
+  else setTimeout(() => img.isConnected && $('reader').classList.remove('coming'), 250);
   talk = commentable({ img, frame: img.parentElement, stage: s, within: box.parentElement, leave: closeReport });
 }
 // Escape puts away a comment first, then the picture.

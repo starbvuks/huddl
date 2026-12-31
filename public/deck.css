@@ -17,7 +17,7 @@
 #deck.over {
   z-index: 6;
 }
-#main.decked > :not(#deck, #reader, #easel) {
+#main.decked > :not(#deck) {
   display: none !important;
 }
 #main.decked {
@@ -159,9 +159,6 @@
 .tiletab.on .ib {
   opacity: 1;
 }
-.pc .noroom .tilestrip {
-  padding-right: calc(var(--controls) + 8px);
-}
 @media (max-width: 600px) {
   .tiletab:not(.on) {
     flex: 0 0 38px;
@@ -283,10 +280,6 @@
   -webkit-user-select: none;
   -webkit-app-region: no-drag;
   transition: color 0.12s;
-}
-.pc.inpane header.top {
-  padding-right: calc(var(--controls) + 8px);
-  -webkit-app-region: no-drag;
 }
 .inpane #title button:not(.up) {
   max-width: none;

@@ -253,13 +253,6 @@
 .app[data-flip="on"]:not(.full) .noroom header.top {
   padding-left: calc(84px / var(--zoom, 1));
 }
-.pc[data-flip="on"] #room > .top {
-  padding-right: 10px;
-}
-.pc[data-flip="on"] #side > .top,
-.pc[data-flip="on"] .noside header.top {
-  padding-right: calc(var(--controls) + 8px);
-}
 @media (max-width: 1000px) {
   [data-flip="on"] #room {
     right: auto;

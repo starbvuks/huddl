@@ -106,6 +106,9 @@ export const POST = {
         return void setup.again(id);
       case 'code':
         return void setup.byCode(id);
+      case 'update':
+        app.providers.renew(); // what runs keeps its own file busy on Windows
+        return void setup.update(id);
       case 'leave':
         return void setup.leave(id);
       case 'change':

@@ -190,10 +190,16 @@ test('starting, resting and five at work stay within their budgets', async t => 
   const up = await s.told();
   assert.ok(up.cpu < 900, `starting with 50 threads took ${up.cpu.toFixed(0)} ms of processor time`);
   await wait(1500);
-  const a = await s.told();
-  await wait(4000);
-  const b = await s.told();
-  assert.ok(b.cpu - a.cpu < 20, `at rest it worked ${(b.cpu - a.cpu).toFixed(0)} ms in 4 seconds`);
+  // Another program on the same computer can make one look too long, never three in a row.
+  let rest = Infinity,
+    b;
+  for (let i = 0; i < 3 && rest >= 20; i++) {
+    const a = await s.told();
+    await wait(4000);
+    b = await s.told();
+    rest = Math.min(rest, b.cpu - a.cpu);
+  }
+  assert.ok(rest < 20, `at rest it worked ${rest.toFixed(0)} ms in 4 seconds`);
 
   const one = await listen(s),
     two = await listen(s);

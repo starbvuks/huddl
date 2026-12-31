@@ -23,7 +23,8 @@ import {
 } from './core.js';
 import { closeReport } from './reports.js';
 import { insert } from './app.js';
-import { stage, onStage } from './stage.js';
+import { stage, onStage, shaped } from './stage.js';
+import { beneath } from './reading.js';
 import { wall } from './wall.js';
 import { sizeOf } from './frames.js';
 import { marks, tint } from './marks.js';
@@ -70,10 +71,6 @@ const working = s => {
   return [...new Set(l)];
 };
 const by = s => (s.by === 'user' ? 'You' : (person(s.by)?.name ?? s.name)),
-  tag = s => {
-    const n = left(s).length;
-    return n ? `<span class="notes">${ui['message-circle']}${n}</span>` : '';
-  },
   when = d => (ago(d) === 'now' ? 'just now' : `${ago(d)} ago`.replace(/^(\D.*) ago$/, '$1')),
   who = id => (['user', 'guest'].includes(id) ? manFace(id) : face(person(id) ?? { id }, 'small')),
   width = s => (s.page && sizeOf(s.w) !== 'desktop' ? `${sizeOf(s.w) === 'phone' ? 'Phone' : 'Tablet'}, ` : '');
@@ -225,6 +222,7 @@ export function closeEasel(sure) {
   aft = null;
   cmp = '';
   $('easel').hidden = true;
+  beneath();
   $('easel').replaceChildren();
   if (!$('canvas').hidden && board) {
     board.el.querySelector(`[data-id="${last}"]`)?.focus({ preventScroll: true });
@@ -237,7 +235,9 @@ let big = null,
   ver = null,
   cmp = '',
   aft = null,
-  cut = 50; // ver: the version that is looked at, or compared with. aft: what it is compared to, when that is not the newest. cmp: '', slide or two
+  cut = 50,
+  talking = false, // the comments are open beside it
+  had = 0; // ver: the version that is looked at, or compared with. aft: what it is compared to, when that is not the newest. cmp: '', slide or two
 const openIt = id => {
     closeReport();
     open = last = id;
@@ -246,6 +246,8 @@ const openIt = id => {
     ver = null;
     aft = null;
     cmp = '';
+    had = now() ? left(now()).length : 0;
+    talking = had > 0;
     drawEasel();
   },
   before = s => (s.vers?.length > 1 ? s.vers.findLast(v => v.rev !== s.rev)?.rev : null);
@@ -270,7 +272,7 @@ const shown = s => {
 function sight(s) {
   const v = shown(s),
     img = (rev, w, h, name) =>
-      `<div class="ez-one">${name ? `<span class="ez-cap">${esc(name)}</span>` : ''}<img alt="${esc(s.title)}" draggable="false" src="${pic(s, rev)}" style="aspect-ratio:${w} / ${h}"></div>`;
+      `<div class="ez-one">${name ? `<span class="ez-cap">${esc(name)}</span>` : ''}<img alt="${esc(s.title)}" draggable="false" src="${pic(s, rev)}" style="aspect-ratio:${w} / ${h};background-image:url('${pic(s, rev, true)}')"></div>`;
   if (!cmp || !v) return `<div class="ez-view">${v ? img(v.rev, v.w, v.h) : img(s.rev, s.w, s.h)}</div>`;
   const then = `Before, ${when(v.at)}`,
     n = after(s),
@@ -283,7 +285,7 @@ function strip(s) {
   if (l.length < 2) return '';
   const v = shown(s),
     on = r => (cmp ? r === v?.rev : r === (v?.rev ?? s.rev));
-  return `${l.map((x, i) => `<button class="ez-ver" data-do="sheetVer" data-v="${x.rev}" aria-pressed="${on(x.rev)}" ${cmp && x.rev === after(s).rev ? 'disabled' : ''}><span class="pic" style="background-image:url('${pic(s, x.rev, true)}')"></span><span><b>${i === l.length - 1 ? 'Now' : i === 0 && x.rev === 1 ? 'First' : `Version ${i + 1}`}</b><small>${esc(person(x.by)?.name ?? x.name)}, ${ago(x.at)}</small></span></button>`).join('')}${segs(
+  return `<div class="ez-vers">${l.map((x, i) => `<button class="ez-ver" data-do="sheetVer" data-v="${x.rev}" aria-pressed="${on(x.rev)}" ${cmp && x.rev === after(s).rev ? 'disabled' : ''}><span class="pic" style="background-image:url('${pic(s, x.rev, true)}')"></span><span><b>${i === l.length - 1 ? 'Now' : i === 0 && x.rev === 1 ? 'First' : `Version ${i + 1}`}</b><small>${esc(person(x.by)?.name ?? x.name)}, ${ago(x.at)}</small></span></button>`).join('')}</div>${segs(
     'sheetCmp',
     cmp,
     [
@@ -316,23 +318,37 @@ function was(n, s) {
   const tall = (v.h / v.w) * 200;
   return `<button class="ez-spot" data-do="sheetVer" data-v="${rev}" data-tip="Open the version it was made on"><span style="background-image:url('${pic(s, rev)}');background-position:${Math.min(0, Math.max(100 - 200, 50 - 2 * n.x))}px ${Math.min(0, Math.max(64 - tall, 32 - (tall * n.y) / 100))}px"></span>Not on the newest version. This is what it was about.</button>`;
 }
+const old_ = s => shown(s)?.h ?? 0;
 function drawEasel() {
   if (!open) return;
   const s = now(),
     box = $('easel');
   if (!s) return closeEasel();
-  box.hidden = false;
-  const l = all();
-  if (!box.firstChild)
-    box.innerHTML = `<header class="top drag"></header><div class="easel-in"><nav class="scroll"></nav><div class="ez-col"><div class="wallbox"><div class="wall"><div class="sheetframe"><div class="view"></div></div></div><div class="zoomer"></div></div><div class="ez-strip" hidden></div></div><aside><div class="scroll"></div><form><textarea class="field" rows="1" maxlength="1200" placeholder="Comment on all of it"></textarea><button class="round" aria-label="Send">${ui['arrow-up']}</button></form></aside></div>`;
-  const [head, body] = box.children,
-    [rail, col, side] = body.children,
+  const l = all(),
+    at = l.findIndex(x => x.id === s.id),
+    fresh = !box.firstChild;
+  if (fresh)
+    box.innerHTML = `<button class="ez-go prev" data-do="sheetGo" data-v="-1" aria-label="The one before">${ui['chevron-left']}</button><div class="ez-win shaped" tabindex="-1"><header class="top"><div></div><span class="grow"></span><div class="zoomer"></div><div></div></header><div class="easel-in"><div class="ez-col"><div class="wallbox"><div class="wall"><div class="sheetframe"><div class="view"></div></div></div></div><div class="ez-strip" hidden></div></div><aside><div class="scroll"></div><form><textarea class="field" rows="1" maxlength="1200" placeholder="Comment on all of it"></textarea><button class="round" aria-label="Send">${ui['arrow-up']}</button></form></aside></div></div><button class="ez-go next" data-do="sheetGo" data-v="1" aria-label="The next one">${ui['chevron-right']}</button>`;
+  const [back, card, on_] = box.children,
+    [head, body] = card.children,
+    [name, , zoom, tools] = head.children,
+    [col, side] = body.children,
     [walls, foot] = col.children,
     wall = walls.firstElementChild,
-    on = working(s);
+    on = working(s),
+    n = left(s).length;
+  if (n > had) talking = true;
+  had = n;
+  back.disabled = at < 1;
+  on_.disabled = at < 0 || at > l.length - 2;
+  side.hidden = !talking;
   setHtml(
-    head,
-    `<span class="lights"></span><button class="btn" data-do="sheetClose">${ui['arrow-left']}${$('canvas').hidden ? 'Back to the chat' : 'Back to the canvas'}</button><b class="cut">${esc(s.title)}</b><small class="cut">${on.length ? `<span class="shine">${esc(on[0])} is changing it</span>` : `${esc(by(s))}${s.last && s.last !== s.name && s.last !== 'The user' ? `, last changed by ${esc(s.last)}` : ''}, ${width(s).toLowerCase()}${when(s.at)}`}</small><span class="grow"></span>${
+    name,
+    `<b class="cut">${esc(s.title)}</b><small class="cut">${on.length ? `<span class="shine">${esc(on[0])} is changing it</span>` : `${esc(by(s))}${s.last && s.last !== s.name && s.last !== 'The user' ? `, last changed by ${esc(s.last)}` : ''}, ${width(s).toLowerCase()}${when(s.at)}`}</small>${l.length > 1 ? `<small class="ez-n">${at + 1} of ${l.length}</small>` : ''}`,
+  );
+  setHtml(
+    tools,
+    `${
       still(s)
         ? s.page?.url
           ? `<a class="btn" href="${esc(s.page.url)}" target="_blank" rel="noreferrer">${ui['external-link']}Open the page</a>`
@@ -343,20 +359,8 @@ function drawEasel() {
             ['point', 'Comment'],
             ['use', 'Try it'],
           ])
-    }<button class="btn" data-do="sheetTalk">Talk about it</button>${ib('ellipsis', 'More', 'data-do="sheetMore"')}`,
+    }<button class="btn" data-do="sheetTalk">Talk about it</button><button class="btn ez-notes" data-do="sheetNotes" aria-pressed="${talking}" aria-label="Comments" data-tip="${talking ? 'Hide the comments' : 'Comments'}">${ui['message-square-plus']}${n || ''}</button>${ib('ellipsis', 'More', 'data-do="sheetMore"')}${ib('x', 'Close', 'data-do="sheetClose"')}`,
   );
-  setHtml(
-    rail,
-    l.length > 1
-      ? l
-          .map(
-            x =>
-              `<button data-do="sheetOpen" data-id="${x.id}" ${x.id === s.id ? 'aria-current="true"' : ''}><span class="pic"${still(x) ? ` style="background-image:url('${pic(x, x.rev, true)}')"` : ''}>${still(x) ? '' : ui.frame}</span><b class="cut">${esc(x.title)}</b><small class="cut">${esc(by(x))}${x.page && sizeOf(x.w) !== 'desktop' ? `, ${sizeOf(x.w)}` : ''}</small>${tag(x)}</button>`,
-          )
-          .join('')
-      : '',
-  );
-  rail.hidden = l.length < 2;
   const f = wall.firstElementChild,
     v = f.firstElementChild,
     old = shown(s),
@@ -367,6 +371,11 @@ function drawEasel() {
   f.classList.toggle('flat', flat);
   setHtml(foot, strip(s));
   foot.hidden = !foot.firstChild;
+  card.classList.toggle('withnotes', talking);
+  card.classList.toggle('versed', !foot.hidden);
+  shaped(card, { w: s.w * (cmp === 'two' ? 2.08 : 1), h: Math.max(after(s).h, old_(s)), most: 2 });
+  box.hidden = false;
+  if (fresh) card.focus({ preventScroll: true });
   if (v._k !== k) {
     const same = v._k?.startsWith(`${s.id} `),
       y = same ? wall.scrollTop : 0;
@@ -383,7 +392,7 @@ function drawEasel() {
       big = stage({
         box: wall,
         inner: f,
-        bar: walls.lastElementChild,
+        bar: zoom,
         dims: () => {
           const x = now(),
             o = x && shown(x);
@@ -407,6 +416,7 @@ function drawEasel() {
     else wall.scrollTo(0, 0);
   }
   pins();
+  foot.querySelector('[aria-pressed="true"].ez-ver')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const text = side.querySelector('textarea');
   side.querySelector('form').onsubmit = e => {
     e.preventDefault();
@@ -493,11 +503,29 @@ async function say(text, at = {}, id = open) {
   }
 }
 const change = (id, what) => api(`threads/${top()}/canvas`, { id, ...what }).catch(e => note(e.message));
+$('easel').addEventListener('beside', () => closeEasel());
+document.addEventListener('keydown', e => {
+  const way = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!way || !open || !$('reader').hidden || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable], [role="slider"], .marking')) return;
+  e.preventDefault();
+  EASEL.sheetGo({ dataset: { v: way } });
+});
 export const EASEL = {
   sheetOpen: b => openIt(b.dataset.id),
   sheetClose: () => {
     drop();
     closeEasel();
+  },
+  sheetGo: b => {
+    const l = all(),
+      x = l[l.findIndex(s => s.id === open) + +b.dataset.v];
+    if (x) openIt(x.id);
+  },
+  sheetNotes: () => {
+    talking = !talking;
+    drawEasel();
+    if (talking) $('easel').querySelector('textarea').focus({ preventScroll: true });
   },
   sheetTool: b => {
     tool = b.dataset.v;

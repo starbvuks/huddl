@@ -10,6 +10,15 @@ import { HOME, WIN, end, has, refresh, run, start } from './platform.mjs';
 const GIT =
   "if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Say 'First, Git for Windows. Say yes if Windows asks.'; winget install --id Git.Git -e --source winget --accept-source-agreements --accept-package-agreements; Renew }";
 const web = url => `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm '${url}' | iex"`;
+// OpenAI's own script asks Windows which processor it has in a way that some computers cannot answer, and ends there.
+// The same script runs with the answer already in it; everything else in it stays as it is.
+const codexWin = `powershell.exe -NoProfile -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand ${Buffer.from(
+  `$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+$kind = if ("$env:PROCESSOR_ARCHITEW6432$env:PROCESSOR_ARCHITECTURE" -match 'ARM64') { 'Arm64' } else { 'X64' }
+$get = [string](Invoke-RestMethod 'https://chatgpt.com/codex/install.ps1' -UseBasicParsing)
+Invoke-Expression $get.Replace('[System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture', "'$kind'")`,
+  'utf16le',
+).toString('base64')}`;
 const TOOLS = {
   claude: {
     name: 'Claude',
@@ -33,7 +42,7 @@ const TOOLS = {
     gives: 'The GPT models, from OpenAI',
     out: 'codex logout',
     cmd: 'codex',
-    win: web('https://chatgpt.com/codex/install.ps1'),
+    win: codexWin,
     mac: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh',
     login: 'codex login',
     // Its page answers to this computer, which some computers do not let through. This way the person types a code instead.
@@ -190,7 +199,8 @@ export class Setup {
     return Promise.all(
       Object.entries(this.tools).map(async ([id, t]) => {
         const installed = has(t.cmd) && !this.lent(id),
-          models = this.catalog()?.find(p => p.id === id)?.models.length ?? 0;
+          named = this.catalog()?.find(p => p.id === id),
+          models = named?.models.length ?? 0;
         let ready = false,
           sure = true;
         const w = this.way[id],
@@ -223,6 +233,7 @@ export class Setup {
                   step: w.step,
                   since: w.since,
                   installs: !!w.installs,
+                  renews: !!w.renews,
                   change: !!w.change,
                   url: w.url,
                   code: w.code,
@@ -238,6 +249,8 @@ export class Setup {
           installed,
           ready,
           models,
+          // Signed in, and still nobody can use it: the page says so, and why.
+          ...(ready && named?.error ? { mute: named.error } : {}),
         };
       }),
     );
@@ -281,14 +294,14 @@ export class Setup {
       () => false,
     );
   }
-  connect(id, leave = false, lend = false) {
+  connect(id, leave = false, lend = false, anew = false) {
     if (!Object.hasOwn(this.tools, id)) throw new Error('There is no tool with that name.');
     this.cancel(id);
     if (!lend) rmSync(this.loan(id), { force: true });
     delete this.good[id];
     const t = this.tools[id],
       w = {
-        step: leave && has(t.cmd) ? 'signout' : has(t.cmd) ? 'signin' : 'installing',
+        step: anew || !has(t.cmd) ? 'installing' : leave ? 'signout' : 'signin',
         since: Date.now(),
       };
     this.way[id] = w;
@@ -378,6 +391,12 @@ export class Setup {
         w.child = null;
       });
     return w;
+  }
+  // The newest version, from the maker, over the one that is here. The sign-in stays as it is.
+  update(id) {
+    this.known(id);
+    const w = this.connect(id, false, false, true);
+    w.renews = true;
   }
   again(id) {
     const w = this.connect(id);

@@ -13,7 +13,7 @@ import { ITSELF } from './risks.mjs';
 import { soul } from './rooms.mjs';
 import { aCommand, asked, blank, ofTheirOwn } from './steps.mjs';
 import { handTools, paperTools, peopleTools, roomTools, sideTools } from './toolbox.mjs';
-import { Turns, heavy, long } from './turns.mjs';
+import { Turns, heavy, long, phone, spelt } from './turns.mjs';
 
 const HOLD_MS = 40_000,
   LIMIT_MS = 60 * 60_000,
@@ -59,6 +59,7 @@ export class Desk {
     both = { has: new Map(), lines: [] },
     turns = new Turns({ both }),
     builds = new Turns({ both }),
+    phones = new Turns({ both, most: 1 }),
     win = WIN,
   }) {
     this.pins = pins;
@@ -68,6 +69,7 @@ export class Desk {
     this.later = later;
     this.turns = turns;
     this.builds = builds;
+    this.phones = phones;
     this.skills = skills;
     this.memory = memory;
     this.shelf = shelf;
@@ -544,10 +546,13 @@ export class Desk {
     limit.unref();
     // Builds and test runs take turns on this computer. The hour above and the time shown count from when it really begins.
     let back = () => {},
+      after = null,
       began_ = began;
-    if (act.kind === 'run' && heavy(act.detail)) {
+    const does = act.kind === 'run' ? spelt(act.detail, act.folder) : '',
+      onPhone = phone(does);
+    if (onPhone || heavy(does)) {
       let here = false;
-      const turn = (long(act.detail) ? this.builds : this.turns)
+      const turn = (onPhone ? this.phones : long(does) ? this.builds : this.turns)
         .take(() => !!job.stopped, `${t.id} ${act.by}`)
         .then(b => {
           here = true;
@@ -562,6 +567,7 @@ export class Desk {
         t.act({ ...rest, state: 'running', began: new Date().toISOString() });
         began_ = Date.now();
       }
+      if (onPhone && !job.stopped) after = await this.devices?.during?.(does).catch(() => null);
     }
     try {
       r = job.stopped
@@ -572,6 +578,7 @@ export class Desk {
     } finally {
       clearTimeout(limit);
       back();
+      after?.().catch(() => {});
     }
     if (job.stopped)
       r = {

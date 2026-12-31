@@ -572,3 +572,27 @@ test('the page does not open its style or a stream before a device is shown', as
   assert.match(js, /export async function devices\(\)/);
   assert.match(js, /export function mountDevice\(box, bar, id\)/);
 });
+
+test('a phone a test in a terminal turned on is turned off once nobody needs it, never during a test', async t => {
+  let now = 1e6;
+  const list = [phone('ID-1', 'iPhone 17'), phone('ID-2', 'iPhone 17 Pro'), phone('ID-3', 'iPhone Air')],
+    { devices } = await set(t, list, { now: () => now, rest: 1000, idle: 5000 }),
+    on = i => Object.assign(list[i], { state: 'on', since: `s${i}` }),
+    state = () => list.map(d => d.state).join(' ');
+  const after = await devices.during("xcodebuild test -destination 'platform=iOS Simulator,name=iPhone 17 Pro'");
+  on(1);
+  on(2); // the user opens another one meanwhile
+  now += 60_000;
+  await devices.look(true);
+  await devices.sweep();
+  assert.equal(state(), 'off on on', 'a long test keeps its phone');
+  await after();
+  assert.deepEqual(
+    (await devices.look(true)).map(d => !!d.ours),
+    [false, true, false],
+    'only the one the test named',
+  );
+  now += 9000;
+  await devices.sweep();
+  assert.equal(state(), 'off off on');
+});

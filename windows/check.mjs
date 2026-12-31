@@ -391,6 +391,60 @@ if (part === 'codex') {
       await api('setup', { do: 'cancel', id: 'codex' }).catch(() => {});
     }
   });
+
+  // Signed in is not the same as working. A made-up key signs it in without asking OpenAI, and the list of models needs none either.
+  const exe = path.join(process.env.LOCALAPPDATA, 'Programs/OpenAI/Codex/bin/codex.exe'),
+    home = path.join(process.env.USERPROFILE, '.codex'),
+    settings = path.join(home, 'config.toml'),
+    told = (...args) =>
+      new Promise(ok => {
+        execFile(exe, args, { windowsHide: true, timeout: 60_000 }, (_e, out, err) =>
+          ok(`${out}${err}`.trim()),
+        ).stdin?.end('sk-test-not-a-real-key');
+      }),
+    names = async () => {
+      const l = await api('setup', { do: 'check' }),
+        c = l.find(p => p.id === 'codex');
+      if (!c?.models.length) throw new Error(c ? `no models: ${c.error}` : 'Codex is not in the list');
+      return `${c.models.length} models, ${c.models[0].name} first`;
+    };
+  await step('signed in, Codex names its models', async () => {
+    const version = await told('--version');
+    await told('login', '--with-api-key');
+    await until(async () => (await wayOf()).ready, 60_000, 'it never counted as signed in');
+    return `${version}: ${await names()}`;
+  });
+  await shot('codex-ready');
+  await step('tools with odd names do not keep Codex from starting', async () => {
+    await mkdir(home, { recursive: true });
+    await writeFile(
+      settings,
+      ['a.b', 'my tool', 'plain'].map(n => `[mcp_servers."${n}"]\ncommand = "cmd"\nargs = ["/c", "exit"]\n`).join('\n'),
+    );
+    return names();
+  });
+  await step('when Codex cannot start, the page says why', async () => {
+    await writeFile(settings, 'this is = = not toml');
+    const why = await names().then(
+      () => 'it started all the same',
+      e => e.message,
+    );
+    await writeFile(settings, '');
+    if (!/toml|config|parse/i.test(why)) throw new Error(why);
+    return why;
+  });
+  // The one many people already have: an old one, from npm.
+  await step('an old Codex says so or works, and Update puts the newest in its place', async () => {
+    await ps(
+      `Remove-Item -Recurse -Force "$env:LOCALAPPDATA\\Programs\\OpenAI\\Codex"; npm install -g @openai/codex@0.110.0`,
+      180_000,
+    );
+    const old = await names().catch(e => e.message);
+    await shot('codex-old');
+    await api('setup', { do: 'update', id: 'codex' });
+    await until(async () => !(await wayOf()).way && existsSync(exe), 150_000, 'the newest never came');
+    return `old: ${old}. Now ${await told('--version')}: ${await names()}`;
+  });
 }
 
 if (part === 'tools') {
@@ -657,6 +711,26 @@ if (part === 'tools') {
       return JSON.stringify(l).slice(0, 400);
     });
   }
+  // Windows draws minimise, maximise and close over the page. Nothing people press may lie there, or be cut off at the side.
+  const clear = async where => {
+    const r = await page.evaluate(() => {
+      const high = Math.round(navigator.windowControlsOverlay?.getTitlebarAreaRect().height ?? 0),
+        seen = [...document.querySelectorAll('button, a, input, textarea, h1, [role="tab"]')].filter(e => {
+          const b = e.getBoundingClientRect(),
+            on = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return b.width > 1 && on && (on === e || e.contains(on));
+        }),
+        name = e => (e.id || e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30);
+      return {
+        high,
+        under: seen.filter(e => e.getBoundingClientRect().top < high - 1).map(name),
+        cut: seen.filter(e => e.getBoundingClientRect().right > innerWidth + 1).map(name),
+      };
+    });
+    need(r.high > 20, `the window's buttons have no strip in ${where}`);
+    need(!r.under.length, `under the window's buttons in ${where}: ${r.under.join(', ')}`);
+    need(!r.cut.length, `cut off in ${where}: ${r.cut.join(', ')}`);
+  };
   // The parts of the page people use most, one after the other. A script error in any of them counts, through 'pageerror' above.
   if (id)
     for (const tab of await page.locator('[data-do="tab"]:visible').evaluateAll(l => l.map(x => x.dataset.v)))
@@ -664,12 +738,14 @@ if (part === 'tools') {
         await page.locator(`[data-do="tab"][data-v="${tab}"]`).first().click();
         await wait(1200);
         await shot(`panel-${tab}`);
+        await clear(tab);
       });
   await step('Settings opens', async () => {
     await page.keyboard.press('Control+,');
     await wait(1500);
     await shot('settings');
     need(await page.locator('#settings').isVisible(), 'no Settings');
+    await clear('Settings');
     await page.keyboard.press('Escape');
   });
   await step('closing the window keeps the room going, and opening Huddl again shows it', async () => {

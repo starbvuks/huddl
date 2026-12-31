@@ -15,6 +15,7 @@ export function stateOf(t, u) {
   if (w) return { id: 'failed', says: 'Did not finish' };
   if (!t.installed) return { id: 'missing', says: 'Not installed' };
   if (!t.ready) return { id: 'out', says: 'Needs sign-in' };
+  if (t.mute) return { id: 'mute', says: 'Does not start' };
   return full(u) ? { id: 'full', says: 'At its limit' } : { id: 'ready', says: 'Ready' };
 }
 // The road from here to ready: [what, 'done' | 'now' | 'next'].
@@ -27,6 +28,8 @@ export function stepsOf(w) {
 // The one line under the name while something is going on. After a while it says that it takes long, instead of the same words for ever.
 export function saysNow(w, now = Date.now()) {
   const long = now - (w.since ?? now);
+  if (w.step === 'installing' && w.renews && long <= 150_000)
+    return 'Getting the newest version. This can take a minute or two';
   if (w.step === 'installing')
     return long > 150_000
       ? 'Still installing. On slow internet this can take several minutes'

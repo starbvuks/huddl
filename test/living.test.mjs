@@ -12,7 +12,7 @@ import { Copies } from '../src/copies.mjs';
 import { Build, ofTheMoment } from '../src/build.mjs';
 import { everyone } from '../src/floor.mjs';
 import { Sense } from '../src/sense.mjs';
-import { Turns, heavy } from '../src/turns.mjs';
+import { Turns, heavy, phone, spelt } from '../src/turns.mjs';
 import { Intake, lines, parse, together } from '../src/intake.mjs';
 const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8' }).trim(),
   wait = ms => new Promise(r => setTimeout(r, ms)),
@@ -330,6 +330,37 @@ test('the past of a project says what belongs to a change', async t => {
   assert.deepEqual(await s.missing(h.root, ['price.mjs', 'tax.mjs']), []);
   assert.match(await s.before(h.root, 'Invoice totals are rounded wrong'), /Fix the rounding of invoice totals/);
   assert.equal(await s.before(h.root, 'Something else entirely'), '');
+});
+test('what drives a phone is told apart, also inside a script of the project', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'spelt-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(
+    path.join(dir, 'check.sh'),
+    "#!/bin/bash\nxcodebuild test \\\n  -scheme Shop -destination 'platform=iOS Simulator,name=iPhone 17'\n",
+  );
+  await writeFile(path.join(dir, 'plain.sh'), '# xcodebuild test\necho fine\n');
+  const drives = c => phone(spelt(c, dir));
+  for (const c of [
+    "cd x && xcodebuild -project S.xcodeproj -destination 'id=AB' test",
+    'xcodebuild test-without-building -scheme S',
+    'maestro --device AB test flow.yaml',
+    'xcrun simctl boot AB',
+    './check.sh',
+    'time bash check.sh | tail -5',
+  ])
+    assert.ok(drives(c), c);
+  for (const c of [
+    'xcodebuild build -scheme S && echo test',
+    'xcodebuild build-for-testing -scheme S',
+    "xcodebuild test -destination 'platform=macOS'",
+    'xcrun simctl list devices booted',
+    'cat check.sh',
+    './plain.sh',
+    './gone.sh',
+    'git commit -m "xcodebuild test"',
+  ])
+    assert.ok(!drives(c), c);
+  assert.ok(heavy(spelt('./check.sh', dir)) && !heavy('./check.sh'));
 });
 test('whole builds take turns, and what only mentions one does not', async () => {
   for (const c of ['cd x && npm test', 'swift build -j 4', 'npx tsc --noEmit | tail', 'node --test test/a.mjs'])

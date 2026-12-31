@@ -427,7 +427,9 @@ function makeMeters(app, { data }) {
     const ready = await setup.connected(),
       shown = (app.catalog ?? []).map(p => p.id).filter(id => id in setup.tools);
     // Somebody signed in or out somewhere else, in a terminal for example.
-    if (app.catalog && ready.join() !== shown.join()) app.loadCatalog(true).catch(() => {});
+    // One that did not start is tried again too: it may have been updated since.
+    if (app.catalog && (ready.join() !== shown.join() || app.catalog.some(p => p.error)))
+      app.loadCatalog(true).catch(() => {});
     return usage.read(ready, force);
   };
   setInterval(() => {

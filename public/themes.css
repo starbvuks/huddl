@@ -141,7 +141,7 @@
 }
 
 /* ---------- a side chat or a pane is a page of its own, lying on the glass of the window ---------- */
-[data-glassy] :is(#deck, .tile, #reader, #easel) {
+[data-glassy] :is(#deck, .tile) {
   background: none;
 }
 /* While the thread under it is still being drawn, a pane covers it whole. See-through, both showed at once. */

@@ -1,6 +1,6 @@
 // Several threads in one window. With one thread this file does nothing but wait; the app draws it the way it always did.
 // With two to four, each gets a frame (pane.js) and the page around them keeps the list, the panel and the keys, which follow the pane you are in.
-import { look, S, $, ui, esc, node, setHtml, store, menu, note, shut, popFor, link, PC, cmdKey, calm } from './core.js';
+import { look, S, $, ui, esc, node, setHtml, store, menu, note, shut, popFor, link, cmdKey, calm } from './core.js';
 import { where, stand } from './pane.js';
 import { keyOf } from './comfort.js';
 import {
@@ -172,9 +172,7 @@ function draw() {
   const h = area().clientHeight,
     at = places(here, w, h),
     hidden = getComputedStyle($('side')).display === 'none',
-    closed = getComputedStyle($('room')).display === 'none',
-    root = document.documentElement,
-    r = navigator.windowControlsOverlay?.getTitlebarAreaRect?.();
+    root = document.documentElement;
   for (const p of at.panes) {
     const f = frames.get(p.id),
       s = f.el.style,
@@ -193,7 +191,6 @@ function draw() {
       low: one || y > 0,
       big: root.classList.contains('full'),
       zoom: root.style.getPropertyValue('--zoom'),
-      controls: PC && !one && !y && x2 >= w - 1 && closed && r?.right ? innerWidth - r.right : 0,
     });
     // Only now it has the size it will be read at.
     if (f.at !== undefined && f.ready) {

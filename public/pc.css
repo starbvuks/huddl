@@ -1,0 +1,63 @@
+/* The window on Windows and Linux. The system draws minimise, maximise and close over the page, so the page keeps a strip
+   at the top for them that nothing else ever uses. In a browser, a pane and full screen there are none, and no strip. */
+.pc {
+  --strip: env(titlebar-area-height, 0px);
+  --font: InterV, "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+}
+.pc body {
+  box-sizing: border-box;
+  padding-top: var(--strip);
+}
+.pc body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--strip);
+  background: var(--side);
+  -webkit-app-region: drag;
+}
+.pc[data-glassy] body::before {
+  background: none;
+}
+/* What lies over the whole app begins under the strip too, so the window can always be moved and closed. */
+.pc :is(#settings, #welcome, #over, #updating, .lifted) {
+  top: var(--strip);
+}
+.pc.pc[data-glassy] #settings {
+  padding-top: 0;
+}
+.pc .lifted {
+  --high: calc(100vh - 48px - var(--strip));
+}
+.pc #review {
+  height: calc(100vh - 40px - var(--strip));
+}
+.pc #toast {
+  top: calc(var(--strip) + var(--head) + 12px);
+}
+@media (max-width: 1000px) {
+  .pc #room {
+    top: var(--strip);
+  }
+}
+@media (max-width: 820px) {
+  .pc #side,
+  .pc .peekside #veil {
+    top: var(--strip);
+  }
+}
+.pc .drag {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.pc .drag :is(button, input, h1, .tabs, [role="tablist"]),
+.pc.inpane header.top {
+  -webkit-app-region: no-drag;
+}
+/* The strip already holds the window, so Settings needs no empty row above it. */
+@media (min-width: 701px) {
+  .pc #settings :is(nav, .page) > .top {
+    height: 12px;
+  }
+}

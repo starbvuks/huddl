@@ -59,6 +59,7 @@ export class Devices extends EventEmitter {
     this.last = new Map(); // thread: the device its app ran on last
     this.eyes = new Map(); // acts that may bring an app up
     this.kept = {}; // pictures and films taken here, by thread
+    this.tests = 0; // tests in a terminal that drive one right now: none is turned off under them
     this.ours = {}; // what Huddl started: id, and which start of it that was
     this.restored = this.restore();
   }
@@ -201,10 +202,37 @@ export class Devices extends EventEmitter {
     }
     return going;
   }
+  /** A test in a terminal turns a phone on by itself and leaves it on. One it names is turned off again like any other Huddl
+   * started, once nobody needs it. Before it begins, one that nobody has used for some minutes makes room. */
+  async during(text) {
+    if (!(await this.all()).length) return null;
+    const longer = d =>
+        this.known.some(x => x.name.length > d.name.length && x.name.includes(d.name) && text.includes(x.name)),
+      names = d => text.includes(d.id) || (text.includes(d.name) && !longer(d)),
+      was = new Set((await this.look(true)).filter(d => d.state !== 'off').map(d => d.id));
+    for (const d of this.known) {
+      if (names(d)) this.use(d.id);
+      else if (this.idles(d.id)) await this.shut(d.id).catch(() => {});
+    }
+    this.tests++;
+    return async () => {
+      this.tests--;
+      let more = false;
+      for (const d of await this.look(true)) {
+        if (d.state !== 'on' || !names(d)) continue;
+        if (!was.has(d.id)) {
+          this.ours[d.id] = d.since;
+          d.ours = more = true;
+        }
+        this.use(d.id);
+      }
+      if (more) await this.save();
+    };
+  }
   /** Huddl started it, and nobody looks at it or has used it for some minutes. */
   idles(id) {
     const d = this.known.find(d => d.id === id);
-    return !!d?.ours && !this.views.get(id)?.size && this.now() - (this.used.get(id) ?? 0) > 5 * 60_000;
+    return !!d?.ours && !this.tests && !this.views.get(id)?.size && this.now() - (this.used.get(id) ?? 0) > 5 * 60_000;
   }
   /** Only what Huddl started, or what the user says themselves. */
   async shut(id, { user = false } = {}) {
@@ -538,7 +566,7 @@ export class Devices extends EventEmitter {
         continue;
       }
       if (!this.used.has(id)) this.used.set(id, now); // from before a restart: it gets its time as well
-      if (this.eyes.size || now - this.used.get(id) < this.idle) {
+      if (this.eyes.size || this.tests || now - this.used.get(id) < this.idle) {
         busy = true;
         continue;
       }

@@ -1,5 +1,7 @@
 // One computer, many hands. Whole builds and test runs take turns: three at once finish sooner than nine at once, and nothing else on the computer suffers.
-import { availableParallelism, loadavg } from 'node:os';
+import { readFileSync, statSync } from 'node:fs';
+import { availableParallelism, homedir, loadavg } from 'node:os';
+import path from 'node:path';
 const HEAVY =
   /\b(?:vitest|jest|pytest|playwright|cypress|xcodebuild|tsc|webpack|gradlew?|mvn)\b|\bnode\s+(?:--?\S+\s+)*--test\b|\bswift\s+(?:build|test)\b|\bcargo\s+(?:build|test|check|clippy)\b|\bgo\s+(?:build|test|vet)\b|\b(?:next|vite|turbo|electron-builder)\s+build\b|\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:-\S+\s+)*(?:test|build|typecheck|lint|check|e2e)\b|\bdocker\s+(?:compose\s+)?build\b/;
 const STAYS =
@@ -7,6 +9,9 @@ const STAYS =
 // What compiles for minutes stands in a line of its own, so a check of two seconds never waits for it.
 const LONG =
   /\b(?:xcodebuild|gradlew?|mvn)\b|\bswift\s+(?:build|test)\b|\bcargo\s+(?:build|test|check|clippy)\b|\bdocker\s+(?:compose\s+)?build\b/;
+// What drives a phone in a simulator. One of those takes a quarter of the memory, so they go one after another.
+const PHONE =
+  /\bxcodebuild\b(?:[^;&|\n]|\\\n)*\stest(?:-without-building)?\b|\bmaestro\s+(?:[^;&|\n]*\s)?test\b|\bsimctl\s+boot\s|\bconnected\w*AndroidTest\b/;
 // Something that is only being looked for or written down is not being run.
 const bare = c =>
   String(c)
@@ -21,6 +26,24 @@ export const heavy = command => {
   );
 };
 export const long = command => LONG.test(bare(command));
+export const phone = command => PHONE.test(bare(command)) && !/platform=macOS\b/.test(command);
+/** A command with what the project's own scripts in it do, so a test run behind a name of its own is seen as one. */
+export function spelt(command, cwd) {
+  const own = [
+    ...bare(command).matchAll(
+      /(?:^|[;&|(]|\b(?:sh|bash|zsh|env|time|exec|then|do)\s)\s*((?:~?\.{0,2}\/)?[\w.@+/-]+\.(?:sh|bash|zsh|command))\b/g,
+    ),
+  ].map(m => m[1]);
+  const text = [...new Set(own)].slice(0, 4).map(f => {
+    try {
+      const at = path.resolve(cwd || '/', f.replace(/^~(?=\/)/, homedir()));
+      return statSync(at).size < 200_000 ? readFileSync(at, 'utf8').replace(/^\s*#.*$/gm, '') : '';
+    } catch {
+      return '';
+    }
+  });
+  return [command, ...text].join('\n');
+}
 export class Turns {
   constructor({
     most = Math.max(2, Math.round(availableParallelism() / 6)),

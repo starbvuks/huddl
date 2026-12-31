@@ -20,9 +20,9 @@ const { Updates } = require('./update.cjs');
 
 const PORT = +(process.env.IDEA_ROOM_PORT || 4749),
   URL_ = `http://127.0.0.1:${PORT}/`,
-  HEAD = 51,
-  DARK = { color: '#0e0e0e', symbolColor: '#a1a1a1' },
-  LIGHT = { color: '#fcfcfc', symbolColor: '#6b6b6b' };
+  STRIP = 34, // the page keeps this much free for the buttons of the window (pc.css)
+  DARK = { color: '#0e0e0e', symbolColor: '#c4c4c4' },
+  LIGHT = { color: '#fcfcfc', symbolColor: '#3c3c3c' };
 if (process.env.HUDDL_DATA) app.setPath('userData', process.env.HUDDL_DATA); // only for trying it out
 const room = app.isPackaged ? path.join(process.resourcesPath, 'room') : path.join(__dirname, '..'),
   data = path.join(app.getPath('userData'), 'room'),
@@ -245,6 +245,8 @@ async function begin() {
     tries = 0;
   }, 60_000).unref();
 }
+// See-through, so whatever look the page has goes on behind them.
+const buttons = light => ({ color: '#00000000', symbolColor: (light ? LIGHT : DARK).symbolColor, height: STRIP });
 const spot = path.join(app.getPath('userData'), 'window.json');
 function window_(hidden) {
   let was = {};
@@ -262,7 +264,7 @@ function window_(hidden) {
     title: 'Huddl',
     icon: art,
     titleBarStyle: 'hidden',
-    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { ...(was.light ? LIGHT : DARK), height: HEAD } }),
+    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: buttons(was.light) }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -466,6 +468,6 @@ ipcMain.on('theme', (_e, d) => {
   if (!win) return;
   win.light = !d.dark;
   win.setBackgroundColor(d.dark ? DARK.color : LIGHT.color);
-  win.setTitleBarOverlay?.({ ...(d.dark ? DARK : LIGHT), height: HEAD });
+  if (process.platform !== 'darwin') win.setTitleBarOverlay(buttons(!d.dark));
 });
 ipcMain.on('top', (_e, d) => win?.setAlwaysOnTop(d.on));

@@ -24,6 +24,29 @@ const wentWrong = ({ message = 'request failed', data }) => {
   const min = Math.ceil((data?.retryAfterMs ?? 0) / 60_000);
   return min > 1 ? `${message} Try again in ${min} minutes.` : message;
 };
+// What a tool says about why it will not start, in one line. A path would name the person, so theirs is written short.
+const COLOURS = new RegExp(`${String.fromCharCode(27)}\\[[\\d;]*m`, 'g');
+export const whyNot = text => {
+  const lines = String(text ?? '')
+      .replace(COLOURS, '')
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean),
+    at = lines.findIndex(l => /^(error|fatal|thread '.*panicked)|\berror:/i.test(l));
+  if (at < 0) return '';
+  const rest = /^in `/.test(lines[at + 1] ?? '') ? ` ${lines[at + 1]}` : '';
+  return `${lines[at].replace(/^.*?\berror:\s*/i, '')}${rest}`.split(HOME).join('~').slice(0, 200);
+};
+/** Waits only so long. What never answers would hold up everybody who waits for it. */
+const within = (ms, what, p) => {
+  let t;
+  return Promise.race([
+    p,
+    new Promise((_, no) => {
+      t = setTimeout(() => no(Object.assign(new Error(what), { late: true })), ms);
+    }),
+  ]).finally(() => clearTimeout(t));
+};
 const CHATS = ['threads', 'backups', 'recall', 'guests.json', 'ears', 'spend'],
   chats = () => CHATS.map(d => path.join(claude.briefs, d));
 const SEALED = () => ({
@@ -910,6 +933,8 @@ const cursor = {
 };
 
 /* ---------- one shared process, many sessions (Codex, Kimi, OpenCode) ---------- */
+const START_MS = 60_000,
+  ASK_MS = 45_000;
 class Rpc {
   constructor(o) {
     Object.assign(this, o);
@@ -942,10 +967,19 @@ class Rpc {
     return true;
   }
   ensure() {
-    return (this.ready ??= this.start().catch(e => {
+    return (this.ready ??= this.begin().catch(e => {
       this.ready = null;
       throw e;
     }));
+  }
+  // What it will not take is left out, one thing at a time, for as long as `without` finds something in what it said.
+  async begin() {
+    for (let n = 0; ; n++)
+      try {
+        return await this.start();
+      } catch (e) {
+        if (n >= 30 || !this.without?.(e)) throw e;
+      }
   }
   async start() {
     const [cmd, args] = await this.command();
@@ -954,10 +988,15 @@ class Rpc {
     const child = engine(cmd, args, {
       cwd: this.cwd,
       env: { ...process.env, ...env },
-      stdio: ['pipe', 'pipe', 'ignore'],
+      stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.child = child;
     child.stdin.on('error', () => {});
+    let up = false,
+      last = '';
+    child.stderr.on('data', d => {
+      if (!up) last = (last + d).slice(-4000);
+    });
     const gone = why => {
       if (this.child !== child) return;
       this.child = this.ready = null;
@@ -972,7 +1011,7 @@ class Rpc {
     };
     this.gone = gone;
     child.on('error', e => gone(e.message));
-    child.on('close', () => gone('its process stopped'));
+    child.on('close', () => gone((!up && whyNot(last)) || 'its process stopped'));
     readJson(child.stdout, m => {
       if (m.id !== undefined && !m.method) {
         const p = this.pending.get(m.id);
@@ -987,7 +1026,17 @@ class Rpc {
       } // tools and permissions: the room decides
       this.onEvent(m);
     });
-    await this.handshake(this);
+    try {
+      await within(START_MS, 'it started, but does not answer', this.handshake(this));
+    } catch (e) {
+      if (e.late && this.child === child) {
+        this.gone(e.message);
+        end(child);
+      }
+      throw e;
+    }
+    up = true;
+    last = '';
   }
   send(o) {
     this.child?.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...o })}\n`);
@@ -1389,27 +1438,43 @@ const codexRpc = (cwd, all = false, closed = false) =>
     late: new Map(), // what a helper used after the turn that sent it was over: it goes with the next one
     saidBy: new Map(),
     own: new Set(),
+    unknown: new Set(), // parts of Codex this version does not have, so there is nothing to switch off
+    ghosts: new Set(), // tools that are only there through a plugin, and gone with it
+    // An older Codex, or one with plugins, ends at once over something Huddl switches off. What is not there needs no switching off.
+    without({ message }) {
+      const part = /Unknown feature flag: ([\w-]+)/i.exec(message)?.[1],
+        tool = /invalid transport in `mcp_servers\.(.+?)`/i.exec(message)?.[1],
+        [set, name] = part ? [this.unknown, part] : [this.ghosts, tool];
+      if (!name || set.has(name)) return false;
+      set.add(name);
+      return true;
+    },
     async command() {
-      if (all) return ['codex', ['app-server', '--disable', 'hooks']];
+      const off = (...parts) => parts.filter(f => !this.unknown.has(f)).flatMap(f => ['--disable', f]);
+      if (all) return ['codex', ['app-server', ...off('hooks')]];
       // It may say something else first, or nothing at all.
-      const said = (await run('codex', ['mcp', 'list', '--json'])).stdout;
-      this.others = JSON.parse(/^\[[\s\S]*/m.exec(said)?.[0] ?? '[]').map(s => s.name);
+      // Asked the way it will run: with plugins off, it leaves out what only they bring.
+      const bare = off('hooks', 'plugins', 'apps');
+      const said = await run('codex', [...bare, 'mcp', 'list', '--json'], { timeout: START_MS }).catch(e => {
+        throw new Error(whyNot(e.stderr) || 'it does not say which tools it has');
+      });
+      this.others = JSON.parse(/^\[[\s\S]*/m.exec(said.stdout)?.[0] ?? '[]')
+        .map(s => s.name)
+        .filter(n => !this.ghosts.has(n));
       const args = [
         'app-server',
-        '--disable',
-        'hooks',
-        '--disable',
-        'plugins',
-        '--disable',
-        'apps',
-        ...this.others.flatMap(n => ['-c', `mcp_servers.${n}.enabled=false`]),
+        ...bare,
+        // All in one, with quotes: a name may have a dot or a space in it.
+        ...(this.others.length
+          ? ['-c', `mcp_servers={${this.others.map(n => `${JSON.stringify(n)}={enabled=false}`).join(',')}}`]
+          : []),
       ];
       return closed
         ? walled(
             'codex',
             [
               ...args,
-              ...[
+              ...off(
                 'shell_tool',
                 'unified_exec',
                 'view_image',
@@ -1417,7 +1482,7 @@ const codexRpc = (cwd, all = false, closed = false) =>
                 'browser_use',
                 'browser_use_external',
                 'computer_use',
-              ].flatMap(f => ['--disable', f]),
+              ),
               '-c',
               'project_doc_max_bytes=0',
             ],
@@ -2451,9 +2516,13 @@ export class Providers {
     return Promise.all(
       Object.entries(load).map(async ([id, fn]) => {
         try {
-          return { id, name: names[id], models: await fn() };
+          const models = await within(2 * ASK_MS, 'it does not answer', fn());
+          if (!models.length) throw new Error('it names no models');
+          return { id, name: names[id], models };
         } catch (e) {
-          return { id, name: names[id], models: [], error: e.message.split('\n')[0].slice(0, 200) };
+          const error = whyNot(e.stderr) || e.message.split('\n')[0].split(HOME).join('~').slice(0, 200);
+          console.error(`${new Date().toISOString()} ${id} names no models: ${error}`);
+          return { id, name: names[id], models: [], error };
         }
       }),
     );

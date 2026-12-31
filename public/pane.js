@@ -172,11 +172,10 @@ export function startPane({ DO, open, insert, upload, paths, studio }) {
     rename: () => DO.rename(),
     studio,
     // How it stands among the others: which one you are in, and what of the window's top it has to leave room for.
-    dress: ({ focused, lone, corner, end, low, big, zoom, controls }) => {
+    dress: ({ focused, lone, corner, end, low, big, zoom }) => {
       for (const [k, v] of Object.entries({ focused, lone, corner, end, low, full: big }))
         root.classList.toggle(k, !!v);
       root.style.setProperty('--zoom', zoom || 1);
-      root.style.setProperty('--controls', `${controls || 0}px`);
     },
   };
 }

@@ -1,6 +1,16 @@
 // Looking at one thing, large: a mock-up, a picture. It fills the room there is and sits in the middle of it, and it can be made larger and smaller the same way everywhere: the buttons, a pinch, Cmd and + or -, a double click.
 import { setHtml, ib } from './core.js';
 let last = null;
+/** The window a picture is opened in takes the shape of the picture, as large as the screen allows. */
+export function shaped(el, { w, h, most = 1 }) {
+  if (!w || !h) return;
+  const page = h / w > 1.5 && w > 800; // a long page is read at its width
+  el.classList.add('shaped');
+  el.style.setProperty('--a', page ? 1.45 : Math.max(w / h, 0.5));
+  el.style.setProperty('--pw', `${Math.round(w * most)}px`);
+  el.style.setProperty('--ph', `${Math.round(h * most)}px`);
+}
+export const unshaped = el => el.classList.remove('shaped');
 // box: what scrolls. inner: what is sized. bar: where the buttons go. dims: () => ({ w, h, most }), most being how far it may grow by itself.
 export function stage({ box, inner, bar, dims, sized = () => {}, pad = 48, whole = false }) {
   let size = 0;

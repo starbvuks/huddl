@@ -3,7 +3,7 @@ import { S, $, esc, ui, mark, menu, note, colorOf, seat, ago, byNumber, setHtml,
 import { pieces, spans, plainText } from './md.js';
 import { CSS, COLORS, FONTS, LAYOUTS, PAPERS, lay, lookOf, paper } from './paper.js';
 import { show as popup } from './core.js';
-import { bar, leave, reading } from './reading.js';
+import { bar, beneath, leave, reading } from './reading.js';
 const mins = r =>
     r.look?.layout === 'resume'
       ? 'CV'
@@ -159,10 +159,12 @@ export async function openReport(thread, id) {
   $('reader').querySelector('.pages').scrollTop = 0;
   $('reader').querySelector('article').focus({ preventScroll: true });
 }
+$('reader').parentElement.addEventListener('beside', () => closeReport());
 export function closeReport() {
   leave();
   if ($('reader').hidden) return;
   $('reader').hidden = true;
+  beneath();
   $('reader')._html = null;
   $('reader').replaceChildren();
   open = null;

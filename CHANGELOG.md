@@ -1,8 +1,24 @@
 # Changelog
 
-What changed for the people who use Huddl, newest first. The form is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). It was written afterwards from the Git history, which has one tag so far (`v0.4.0`), so everything before it is under that version. The version in `package.json` still says 0.2.0 and the Windows app counts on its own (1.2.0).
+What changed for the people who use Huddl, newest first. The form is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). It was written afterwards from the Git history, which has one tag so far (`v0.4.0`), so everything before it is under that version.
 
 ## [Unreleased]
+
+## [1.4.2] - 2026-12-31
+
+### Changed
+- A picture, a page on the canvas or a document opens in a window over the app that takes the shape of the picture, instead of filling the middle of the app. Arrows go to the next one, the comments open beside it when there are any, and Escape or a click beside it closes it.
+- Tests on a simulator go one after another, also those inside a script of the project and in different projects, so two of them no longer fill the memory. A simulator that a test turned on is turned off again once nobody needs it.
+- On Windows, minimise, maximise and close have a strip of their own at the top. Nothing in Huddl lies under them any more, and Settings begins higher up.
+
+### Added
+- When an AI is signed in but does not start, its card says so and why, with a button that gets the newest version. The same is behind the dots of every account.
+
+### Fixed
+- Codex starts again next to an older version, plugins and tools with a dot or a space in their name. Before, it said "its process stopped", and had no models and no usage.
+- Codex installs on Windows computers where its own installer ends with "The property 'OSArchitecture' cannot be found".
+- One AI that never answers no longer holds up the list of models of all the others.
+- All nine tabs of the panel fit in a small window.
 
 ## [1.4.1] - 2026-12-30
 
@@ -93,4 +109,5 @@ The first tagged version. It began on 2026-12-26 as "Idea Room" and has been cal
 - **Windows**: an app with an installer, tested on Windows on GitHub.
 
 [Unreleased]: https://github.com/starbvuks/huddl/commits/main
+[1.4.2]: https://github.com/starbvuks/huddl/releases/tag/v1.4.2
 [1.4.1]: https://github.com/starbvuks/huddl/releases/tag/v1.4.1

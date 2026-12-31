@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/recap.css">
 <link rel="stylesheet" href="/map.css"><link rel="stylesheet" href="/canvas.css">
 <link rel="stylesheet" href="/queue.css"><link rel="stylesheet" href="/shown.css"><link rel="stylesheet" href="/preview.css">
-<link rel="stylesheet" href="/msg.css"><link rel="stylesheet" href="/work.css"><link rel="stylesheet" href="/hues.css"><link rel="stylesheet" href="/helpers.css"><link rel="stylesheet" href="/ide.css"><link rel="stylesheet" href="/update.css"><link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/msg.css"><link rel="stylesheet" href="/work.css"><link rel="stylesheet" href="/hues.css"><link rel="stylesheet" href="/helpers.css"><link rel="stylesheet" href="/ide.css"><link rel="stylesheet" href="/update.css"><link rel="stylesheet" href="/themes.css"><link rel="stylesheet" href="/pc.css">
 </head>
 <body>
 <nav id="side" aria-label="Threads">
@@ -50,8 +50,6 @@
     </form>
   </div></div>
   <section id="shell" aria-label="Terminal" hidden><div id="shellGrip" aria-hidden="true"></div><header id="shellTabs"></header><div id="screens"></div></section>
-  <section id="easel" aria-label="Canvas" hidden></section>
-  <section id="reader" aria-label="Report" hidden></section>
 </main>
 <aside id="room" aria-label="Room"><div id="grip" aria-hidden="true"></div>
   <div class="top drag tabs" id="tabs" role="tablist"><button type="button" role="tab" data-do="tab" data-v="board" data-tip="Board" aria-label="Board"><i data-i="list-checks"></i><span>Board</span></button><button type="button" role="tab" data-do="tab" data-v="canvas" data-tip="Canvas" aria-label="Canvas"><i data-i="frame"></i><span>Canvas</span><em class="badge"></em></button><button type="button" role="tab" data-do="tab" data-v="files" data-tip="Files" aria-label="Files"><i data-i="folder-open"></i><span>Files</span><em class="badge"></em></button><button type="button" role="tab" data-do="tab" data-v="code" data-tip="Code" aria-label="Code" hidden><i data-i="git-branch"></i><span>Code</span></button><button type="button" role="tab" data-do="tab" data-v="preview" data-tip="Preview" aria-label="Preview" hidden><i data-i="app-window"></i><span>Preview</span></button><button type="button" role="tab" data-do="tab" data-v="map" data-tip="Map" aria-label="Map"><i data-i="waypoints"></i><span>Map</span></button><button type="button" role="tab" data-do="tab" data-v="people" data-tip="People" aria-label="People"><i data-i="users"></i><span>People</span></button><button type="button" role="tab" data-do="tab" data-v="activity" data-tip="Activity" aria-label="Activity"><i data-i="activity"></i><span>Activity</span><em class="badge"></em></button><button type="button" role="tab" data-do="tab" data-v="digest" data-tip="Recap" aria-label="Recap"><i data-i="notebook-text"></i><span>Recap</span></button></div>
@@ -67,6 +65,8 @@
   <div id="aside" hidden></div>
 </aside>
 <section id="settings" aria-label="Settings" hidden></section>
+<section id="easel" class="lifted" role="dialog" aria-modal="true" aria-label="Canvas" hidden></section>
+<div class="lifted"><section id="reader" role="dialog" aria-modal="true" aria-label="Opened" hidden></section></div>
 <dialog id="review" aria-label="Changes"></dialog>
 <dialog id="palette" aria-label="Search"></dialog>
 <script type="module" src="/app.js"></script>
