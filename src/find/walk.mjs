@@ -28,12 +28,14 @@ const NOT_HERE = /([\\/]go[\\/]pkg|:[\\/]Users[\\/](Default|Default User|All Use
 // Where a PC keeps its tools, right on a drive. Only what has a Git of its own is somebody's project there.
 const TOOLS =
   /^(tools?|chocolatey|julia|python|ruby|perl|strawberry|msys|mingw|cygwin|php|go|sdks?|android|java|jdk|node(js)?|npm|selenium|hostedtoolcache|actions|games?|dell|hp|lenovo|xampp|wamp|mysql|postgres(ql)?|texlive|miktex|inetpub)[\d.\-_]*$/i;
+const CONDA = /^(mini|ana|micro)?(conda|forge|mamba)\d*$/i;
 const skip = (name, inside) =>
   /^[.$~]/.test(name) ||
   NEVER.has(name.toLowerCase()) ||
   /^program files/i.test(name) ||
   /^system volume/i.test(name) ||
   BUNDLE.test(name) ||
+  CONDA.test(name) ||
   (inside && BUILT.test(name));
 
 /* ---------- what a folder is ---------- */
@@ -283,6 +285,8 @@ export async function walk({ from, drives: whole = [], tell, until = Infinity, d
   const linked = async p => {
     const to = await realpath(p).catch(() => '');
     if (!to || !(await isDir(to))) return '';
+    // Every home folder of a PC has hidden links into AppData, from the days of Windows XP.
+    if (/[\\/](AppData|ProgramData)([\\/]|$)/i.test(to)) return '';
     return [...roots].some(r => to === r || r.startsWith(to + path.sep)) ? '' : to;
   };
   const one = async ({ dir, level, inside, of, strict }) => {

@@ -3,6 +3,7 @@
 // - What is finished comes in at once, so whatever needs it starts at once. Nobody stands at a gate.
 // - Whoever is free reads what came in while the others still build. What they find is one job of its own, never a way back and forth.
 // - When everything is in, two people look at the whole, each from another side, while the lead puts it together. All they find goes to the lead in one go, who knows what was asked and decides. That is the last round.
+import { because } from './ahead.mjs';
 import { news } from './together.mjs';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -46,6 +47,7 @@ export class Work {
     this.quickMs = quickMs;
     this.air = null; // set by create.mjs, like `further`: both need the list of jobs themselves
     this.further = null;
+    this.ahead = null;
     this.files = new Map();
     this.proving = new Set();
     this.looked = new Map();
@@ -491,8 +493,8 @@ export class Work {
       return ` ${who ?? 'Somebody'} makes "${on?.title ?? 'the thing it is for'}" at this moment and uses this as soon as it is there, so be quick: minutes, not an hour. What the user asked for:\n<<<\n${(on?.words ?? '').slice(0, 4000)}\n>>>\nMake only this, in new files of your own that are easy to find and to use, true and complete enough to use as it is. ${j.kind === 'facts' ? 'Every figure with where it comes from; leave out what you cannot show.' : j.kind === 'pictures' ? 'Real ones, of what is really there, with nothing private in them; put them on the canvas too, so everyone sees them.' : j.kind === 'look' ? 'Look at the real thing, not at what you remember, and boil it down to what to take from it.' : ''} Do not touch their files, and do not wait for them.`;
     }
     if (!j.words) return '';
-    const all = this.rooms.threads.get(j.room)?.messages.find(m => m.n === j.n)?.text ?? '';
-    return `${j.said?.length > 1 ? `\n${this.oneThing(j)}\n` : ''} It is yours from beginning to end, everything a user needs of it, and nobody leads or puts together afterwards. What the user wants of it:\n<<<\n${j.words}\n>>>${j.pieces ? `\n${j.pieces.length > 1 ? `These ${j.pieces.length} things hang together, so one mind makes them as one piece of work, in the order that is quickest, not one by one: ${j.pieces.join('; ')}.` : 'One mind makes this as one piece of work.'} Read the code once, settle the shapes its sides share, then write. Commit whenever a side of it works.${this.helpers(j)} What has nothing to do with the rest goes on the list with add right away, for somebody who is free. Only when you have read the code and a side of it would take more than ten minutes by itself, in files of its own, commit what both sides rest on and put it on the list with add for somebody who is free. ${this.hands(j)}` : ''}${all && all.length > j.words.length + 40 ? `\nAll they said, where the rest is with others: <<<\n${all.slice(0, 6000)}\n>>>` : ''}\nWhat others make at the same moment is on the list above. Where yours touches theirs, look at what is there in their copy or ask that one person in a line, settle it, and go on. No plan in the chat; the user hears from you once, when it is in.`;
+    const all = j.ahead ? '' : (this.rooms.threads.get(j.room)?.messages.find(m => m.n === j.n)?.text ?? '');
+    return `${j.said?.length > 1 ? `\n${this.oneThing(j)}\n` : ''} It is yours from beginning to end, everything a user needs of it, and nobody leads or puts together afterwards. What the user wants of it:\n<<<\n${j.words}\n>>>${j.ahead ? this.ahead?.brief(j) : ''}${j.pieces ? `\n${j.pieces.length > 1 ? `These ${j.pieces.length} things hang together, so one mind makes them as one piece of work, in the order that is quickest, not one by one: ${j.pieces.join('; ')}.` : 'One mind makes this as one piece of work.'} Read the code once, settle the shapes its sides share, then write. Commit whenever a side of it works.${this.helpers(j)} What has nothing to do with the rest goes on the list with add right away, for somebody who is free. Only when you have read the code and a side of it would take more than ten minutes by itself, in files of its own, commit what both sides rest on and put it on the list with add for somebody who is free. ${this.hands(j)}` : ''}${all && all.length > j.words.length + 40 ? `\nAll they said, where the rest is with others: <<<\n${all.slice(0, 6000)}\n>>>` : ''}\nWhat others make at the same moment is on the list above. Where yours touches theirs, look at what is there in their copy or ask that one person in a line, settle it, and go on. No plan in the chat; the user hears from you once, when it is in.`;
   }
   where_(j) {
     const n = this.rooms.threads.get(j.room)
@@ -737,6 +739,7 @@ export class Work {
     const s = t.seat(id),
       took = (j.not ?? []).at(-1) ?? (j.had ?? []).at(-1),
       top = this.rooms.top(t);
+    if (j.ahead && !took) return because(j);
     if (j.named && j.for === soul(t, s)) return 'You asked for them';
     if (took) return `Took over from ${this.name(t, took)}`;
     if (j.beside) return `Makes this for ${this.name(t, this.jobs(t).find(x => x.id === j.beside)?.by)}`;

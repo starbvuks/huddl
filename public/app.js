@@ -1513,6 +1513,13 @@ export const DO = {
                 run: split => patch({ split }),
               },
               {
+                label: 'Everybody busy',
+                sub: 'Whoever is free gets a piece of what you asked for and nobody has made yet',
+                icon: ui.users,
+                toggle: S.cur.full !== false,
+                run: full => patch({ full }),
+              },
+              {
                 label: 'One step further',
                 sub: 'When they are done, one of them builds something daring in a copy. You take it or leave it',
                 icon: ui.sparkles ?? ui.brain,
@@ -1947,6 +1954,7 @@ on('thread', d => {
       pair: d.pair,
       builder: d.builder,
       further: d.further,
+      full: d.full,
       trust: d.trust,
       access: d.access,
       memory: d.memory,

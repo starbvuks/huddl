@@ -39,6 +39,7 @@ export class Finder {
   #found = { at: 0, projects: [], folders: [], opened: { used: {}, claude: {} }, drives: [], net: [] };
   #places = null; // all of it as one list, put together again when something changed
   #made = 0;
+  #asked = { q: '', at: 0 }; // what was typed last, and since when
   /** @param {{ data: string, threads: Map<string, any>, begin?: typeof startOwn }} o */
   constructor({ data, threads, begin = startOwn }) {
     this.#file = path.join(data, 'places.json');
@@ -55,7 +56,15 @@ export class Finder {
   /** Looks through the computer again when what is known is old. What was known stays until then. */
   look(old = FRESH) {
     if (this.#walk || Date.now() - this.#found.at < old) return this.#walk;
-    const got = { at: 0, projects: [], folders: [], opened: { used: {}, claude: {} }, drives: [], net: [] },
+    const got = {
+        at: 0,
+        began: Date.now(),
+        projects: [],
+        folders: [],
+        opened: { used: {}, claude: {} },
+        drives: [],
+        net: [],
+      },
       first = !this.#found.at,
       known = [...this.#worked().keys()].map(placeOf);
     if (first) this.#found = got;
@@ -161,7 +170,11 @@ export class Finder {
   async search(typed = '', most = 40) {
     await this.ready;
     const q = pasted(typed);
-    this.look(q ? RECENT : FRESH); // somebody who types looks for a certain one, and it may be from a minute ago
+    // Somebody who types looks for a certain one, and it may be from a minute ago. A search that was already going on then
+    // can have been past its folder: another one follows, once for what was typed.
+    if (q !== this.#asked.q) this.#asked = { q, at: Date.now() };
+    if (!q) this.look();
+    else if ((this.#found.began ?? 0) < this.#asked.at - RECENT) this.look(0);
     if (isPath(q)) return { rows: await this.#along(q), looking: !!this.#walk };
     return { rows: rank(this.#list(), q, { most, home: HOME }).map(p => this.#row(p)), looking: !!this.#walk };
   }

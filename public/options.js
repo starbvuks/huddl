@@ -101,6 +101,16 @@ const TALK = [
       words: 'copies parallel sub-agents subagents split',
     },
     {
+      k: 'full',
+      kind: 'switch',
+      name: 'Everybody busy',
+      sub: 'Whoever is free gets a piece of what you asked for and nobody has made yet',
+      def: true,
+      ...plain,
+      keep: true,
+      words: 'idle free parallel speed plan',
+    },
+    {
       k: 'further',
       kind: 'switch',
       name: 'One step further',

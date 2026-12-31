@@ -1,5 +1,6 @@
 // Puts Huddl together: makes every part once and gives each the others it needs. Start reading here to find your way.
 // Parts that need each other get a function (`() => app.work`), so the order they are made in matters as little as possible.
+import { Ahead } from '../ahead.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Air } from '../air.mjs';
@@ -310,6 +311,7 @@ function makeWork(app, { data, port }) {
   const { work } = app;
   work.air = new Air({ rooms, work });
   work.further = new Further({ work });
+  work.ahead = new Ahead({ work, ask: (how, text, seat) => app.providers.ask(GOOD, how, text, seat) });
   app.canvas = new Canvas({
     rooms,
     files,
@@ -357,7 +359,7 @@ function makeWork(app, { data, port }) {
     refuse: (t, id) => app.desk.deny(t, id, 'They put you on ice for now, so leave it.'),
   });
   rooms.ice = app.ice;
-  app.driver = new Drive({ work, further: work.further });
+  app.driver = new Drive({ work, further: work.further, ahead: work.ahead });
   app.crews = new Crews({
     rooms,
     work,

@@ -152,7 +152,7 @@ export function createThread(app, extra = {}) {
     web: !!now.web,
     memory: now.memory !== false,
     voices: now.voices ?? 0,
-    ...Object.fromEntries(['split', 'pair', 'further'].filter(k => !set(now, k)).map(k => [k, false])),
+    ...Object.fromEntries(['split', 'pair', 'further', 'full'].filter(k => !set(now, k)).map(k => [k, false])),
     ...(lead ? { builder: `${id.slice(0, 8)}-${lead.id}` } : {}),
     v: 2,
     ...extra,

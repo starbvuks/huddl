@@ -11,13 +11,16 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 - The folders of the computer can be looked through right there, from Home, Desktop, Documents or any drive, and a new one can be made. A path can be pasted, also one in quotes or of a file.
 - A new thread shows the projects worked on last. When the message names a project, that one is offered instead.
 - Whoever takes what you said writes a sentence before their first step: what they know already, or how they take it. It is there within seconds. Without a word for five minutes they are asked for one, and later ever less often.
+- Everybody busy. While some are at work and others have nothing to do, everything you ever said in the thread is read again next to what was made of it, and everyone who is free gets a piece of what is missing, all at the same moment and each in another place. Every piece names the messages it comes from. When nothing is missing, nothing is handed out. It can be switched off for a thread or for all of them.
 
 ### Changed
 - Somebody asked by name answers alone. The others hear it, and come in when they are spoken to.
 - A question is over with its answer. Nobody goes "one step further" on it, puts it on the list of work or writes a report about it.
 - Far fewer tests run. When something comes in, only the checks it can have to do with are tried right away. The rest is tried once nothing new came in for eight minutes, or after 45 minutes at the latest. Checks that name the same test files are one run, a file is run once, and what held as part of a bigger run on the same code is not run again.
+- Claude sums up a long conversation at about 190,000 tokens instead of 365,000. Over two days of real work that comes to 23% less use, with the same steps.
 
 ### Fixed
+- Finding a project on Windows no longer goes through the folders where programs keep their data, and one made while it was looking is found too.
 - What a Codex model did in the browser or with another tool stayed "running" until its whole turn was over, and what came of it was lost. Each step now ends when it ends and shows its result.
 - On Windows, names of files and folders were shown with their whole path in several places, and commands with the whole path of PowerShell.
 - On Windows, a command that failed in PowerShell could count as done, saving failed while another program held the file, and a tool installed after Huddl was only found after a restart.

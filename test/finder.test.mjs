@@ -1,7 +1,7 @@
 // Finding a project wherever it lies, and looking through the folders of a computer.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { before, after, describe, test } from 'node:test';
@@ -90,6 +90,25 @@ describe('what lies where', () => {
     assert.equal(by['all/work/clients/bakery'].in, undefined);
     assert.ok(folders.includes(path.join(home, 'Documents', 'Taxes 2025')));
     assert.ok(!JSON.stringify(projects).includes('hidden-word'), 'a password in an address is never kept');
+  });
+  test('the hidden links of a PC into AppData are not followed, a link to a folder elsewhere is', async () => {
+    const other = realpathSync(mkdtempSync(path.join(tmpdir(), 'huddl-find-link-')));
+    try {
+      for (const d of ['home', 'AppData/Local/Programs/thing', 'far/Kite'])
+        mkdirSync(path.join(other, d), { recursive: true });
+      for (const d of ['AppData/Local/Programs/thing', 'far/Kite'])
+        writeFileSync(path.join(other, d, 'package.json'), '{}');
+      symlinkSync(path.join(other, 'AppData/Local'), path.join(other, 'home/Local Settings'), 'junction');
+      symlinkSync(path.join(other, 'far'), path.join(other, 'home/far'), 'junction');
+      const got = [];
+      await walk({
+        from: [path.join(other, 'home')],
+        tell: f => got.push(...f.projects.map(p => path.basename(p.path))),
+      });
+      assert.deepEqual(got, ['Kite']);
+    } finally {
+      rmSync(other, { recursive: true, force: true });
+    }
   });
   test('it stops at its limit and says so', async () => {
     assert.equal((await look([home], { most: 3 })).end.whole, false);
@@ -202,6 +221,29 @@ describe('looking around', () => {
     const got = await f.search('Brand New');
     assert.ok(got.looking && got.rows[0].name === 'Brand New');
     assert.ok(await has('Old One'), 'what was known stays');
+  });
+  test('a project made while it was already looking is looked for once more, and only once', async () => {
+    let turn = 0;
+    const say = (names, stay) =>
+        `console.log(${JSON.stringify(JSON.stringify({ projects: names.map(n => ({ path: path.join(home, n), when: 1, sure: true })) }))});setTimeout(() => {}, ${stay})`,
+      f = made(() => startOwn('-e', [turn++ ? say(['Old One', 'Late One'], 0) : say(['Old One'], 300)])),
+      now = Date.now;
+    const going = f.look(0);
+    try {
+      Date.now = () => now() + 20_000; // it has been looking for a while
+      assert.ok((await f.search('late one')).looking);
+      await going;
+      let got = { looking: true, rows: [] };
+      for (let i = 0; i < 100 && got.looking; i++) {
+        got = await f.search('late one');
+        await new Promise(r => setTimeout(r, 30));
+      }
+      assert.equal(got.rows[0]?.name, 'Late One');
+      assert.equal(turn, 2);
+    } finally {
+      Date.now = now;
+      rmSync(path.join(home, 'places.json'), { force: true });
+    }
   });
   test('a folder, what is in it, and the way back', async () => {
     const f = made(),

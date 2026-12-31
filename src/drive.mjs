@@ -13,10 +13,12 @@ const ANSWER_MS = 120_000,
   SELDOM_MS = 15 * 60_000,
   FLOW_MS = 10 * 60_000;
 const here = (t, j) => !t.meta.room || j.room === t.id;
-const ROOM_MS = 30_000;
+const ROOM_MS = 30_000,
+  ASKING_MS = 3000;
 export class Drive {
-  constructor({ work, answerMs = ANSWER_MS, further = null, standMs = STAND_MS, againMs = AGAIN_MS }) {
+  constructor({ work, answerMs = ANSWER_MS, further = null, ahead = null, standMs = STAND_MS, againMs = AGAIN_MS }) {
     this.work = work;
+    this.ahead = ahead; // finds what is missing for everybody who is free at once (ahead.mjs)
     this.answerMs = answerMs;
     this.further = further;
     this.standMs = standMs;
@@ -110,6 +112,13 @@ export class Drive {
       if (this.further?.go(t, this.asks(t))) return true;
     }
     if (d.empty >= SURE || (t.meta.room && !cards.length && !this.work.live(t).some(j => here(t, j)))) return false; // a room that is done tells the main chat, and that looks further
+    if (
+      this.ahead?.fill(
+        t,
+        t.heard().filter(id => this.work.idle(t, t.seat(id))),
+      )
+    )
+      return ASKING_MS;
     if (young.length) return Math.max(50, this.answerMs - Math.max(...young.map(age)) + 50);
     const id = this.who(t, d.asked) ?? (d.asked.length ? null : this.who(t, []));
     if (!id) return false;
@@ -166,6 +175,10 @@ export class Drive {
         Date.parse(t.messages.findLast(m => m.from === 'user')?.at ?? 0) > s.at)
     )
       s.gap = this.againMs;
+    if (at.length && free.length && this.ahead?.fill(t, free)) {
+      s.since = 0;
+      return false;
+    }
     // Somebody who has many things in mind as one is quickest when nobody takes any of it away.
     if (
       s.by ||

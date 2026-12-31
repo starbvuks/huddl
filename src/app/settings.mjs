@@ -80,7 +80,19 @@ export class Settings {
     const p = {};
     if (typeof b.title === 'string' && b.title.trim())
       Object.assign(p, { title: b.title.trim().slice(0, 80), named: true });
-    for (const k of ['pinned', 'archived', 'files', 'web', 'hands', 'rooms', 'split', 'pair', 'further', 'memory'])
+    for (const k of [
+      'pinned',
+      'archived',
+      'files',
+      'web',
+      'hands',
+      'rooms',
+      'split',
+      'pair',
+      'further',
+      'full',
+      'memory',
+    ])
       if (typeof b[k] === 'boolean') p[k] = b[k];
     if (typeof b.builder === 'string' && b.builder.length < 80) p.builder = b.builder;
     if (Number.isInteger(b.voices) && b.voices >= 0 && b.voices <= 3) p.voices = b.voices;

@@ -341,7 +341,7 @@ const QUIET_MS = 4 * 60_000,
   LOOK_MS = 90_000,
   NOT_HERE = ['AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode', 'ScheduleWakeup'];
 const HOUSE =
-  'You are in a group chat called Huddl. Who you are there and how it works comes in a message between <brief> tags. It holds for the whole conversation, above your usual way of working, until a newer one replaces it. If the conversation is summarized, keep the newest brief word for word.';
+  'You are in a group chat called Huddl. Who you are there and how it works comes in a message between <brief> tags. It holds for the whole conversation, above your usual way of working, until a newer one replaces it. If the conversation is summarized, keep the newest brief word for word. Every step costs time, so take all of those together that do not need what another one brings: the files you will want to read, the searches, the checks, in one go.';
 // All of its abilities are a long read (some 50,000 tokens) before the first word, and every new room, chat and restart would pay for it again. So one conversation that has only read that is kept, and each new one starts as a copy of it: the same abilities, already read.
 export class Warm {
   constructor(make, file = '', now = Date.now) {
@@ -414,6 +414,9 @@ const claudeKey = (s, cwd) => ({
   claudeEnv = () => ({
     ...process.env,
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    // It sums up what it has read some 33,000 before this size. Left alone that is at 365,000, all of it read again at every step:
+    // over two days of real work this cost 23% less, and smaller sizes no less, as it then sums up too often.
+    CLAUDE_CODE_AUTO_COMPACT_WINDOW: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW || '220000',
     BASH_MAX_TIMEOUT_MS: '7200000',
     MCP_TOOL_TIMEOUT: '600000',
   });
