@@ -4,6 +4,22 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 
 ## [Unreleased]
 
+## [1.6.1] - 2027-01-01
+
+### Added
+- New project: on the start of a thread, in the command search and wherever you pick a folder. Give it a name, and Huddl makes the folder next to your other projects, starts its history with Git and works there at once. Search for something that is not there, and it offers to begin it.
+- A project from GitHub, GitLab, Bitbucket or Codeberg: paste its link where you pick a project, and it is brought here.
+- A thread without a project gets one as soon as something is built in it: a folder of its own with a short name, next to your other projects. The chat says where it is. Until now that work lay in a folder inside Huddl that nobody would look for.
+- Settings, New threads: where new projects go.
+
+### Changed
+- Every agent carries about half as many instructions. Most of them were a manual for drawing charts, read again with every step; the blocks used most stay, and the rest is a file they open when they need it.
+
+### Fixed
+- The right-click menus open at the pointer again. In 1.6.0 they came up in the middle of the chat.
+- A project folder that was moved, renamed or deleted is said to be gone when you send something, instead of an agent failing with an error about something else.
+- Cursor's meter is read again. Huddl typed before Cursor's tool was ready to listen, so the meter stood still and kept calling a week a month.
+
 ## [1.6.0] - 2027-01-01
 
 ### Added

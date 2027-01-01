@@ -762,11 +762,12 @@ const answerWith = (el, words) => {
 /* ---------- the folder a thread works in ---------- */
 // Fetched once the page stands: nobody needs it to see their thread.
 const picker = () => import('./pickfolder.js');
-const folder = at => picker().then(p => p.pickFolder(at, { now: S.cur.folder, choose: workIn }));
-async function workIn(p) {
+const folder = (at, begin = false) =>
+  picker().then(p => p.pickFolder(at, { now: S.cur.folder, begin, choose: workIn }));
+async function workIn(p, began = false) {
   const id = S.cur.id;
   try {
-    const { folder: is } = (await api(`threads/${id}`, { folder: p })) ?? {},
+    const { folder: is } = (await api(`threads/${id}`, { folder: p, ...(began ? { began } : {}) })) ?? {},
       at = is ?? p;
     const row = S.threads.get(id);
     if (row) row.folder = at;
@@ -778,7 +779,7 @@ async function workIn(p) {
     drawStudio();
     drawSide();
     hello();
-    note(at ? `They work in ${at}` : 'No folder');
+    note(at ? `${began ? 'New project' : 'They work'} in ${at}` : 'No folder');
   } catch (e) {
     note(e.message);
   }
@@ -1179,6 +1180,12 @@ export const DO = {
   ...JOINS,
   invite,
   folder: b => folder(b),
+  // A new project begins in a thread of its own, unless this one has nothing in it yet.
+  newProject: async () => {
+    const c = S.cur;
+    if (!c || c.messages.length || c.folder || c.room || c.dm || S.side) await DO.new();
+    folder($('list').querySelector('[data-do="newProject"]') ?? text, true);
+  },
   softly: () => send('other'),
   queueIt: () => send('queue'),
   ...QUEUE,
@@ -2132,6 +2139,7 @@ const TAB = { recap: 'digest' },
     more: 'repeat-2',
     digest: 'notebook-text',
     folder: 'folder-open',
+    newproject: 'folder-plus',
     asides: 'message-circle',
     terminal: 'terminal',
     studio: 'code-xml',
@@ -2161,6 +2169,7 @@ const own = () => S.threads.get(S.cur?.id),
   };
 const CMD = {
   new: () => DO.new(),
+  newproject: () => S.guest || both(DO.newProject),
   find: palette,
   settings: () => (settingsOpen() ? closeSettings() : openSettings()),
   sheet: () => openSettings('keys'),

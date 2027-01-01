@@ -71,6 +71,8 @@ export function fromClaude(text, now = new Date()) {
   }
   return { limits };
 }
+// Kimi still sends a limit from its older plans along, without saying for how long it is. Older versions of Kimi Code call it a week. It stood at 0% after a week of
+// 1,700 answers while the month counted every one, and Kimi Code itself leaves it out since 2.x, so it is left out here too.
 export function fromKimi(d) {
   if (d?.kind !== 'ok') throw new Error(d?.message || 'Kimi did not say');
   const u = d.quota.usages;
@@ -88,7 +90,7 @@ export function fromKimi(d) {
       })),
     ...(u.limit7d
       ? {}
-      : { says: 'These are the two Kimi gives for coding. Its weekly number is only in its chat app.' }),
+      : { says: 'These two are what Kimi counts. Some of its apps still show a weekly limit, which stays at 0%.' }),
   };
 }
 // Cursor's page is a drawing for a person: rows of 'Included 42% used' under a line with the plan and the day it starts over.
@@ -167,23 +169,27 @@ async function cursorPage(cwd) {
     const t = Date.now();
     while (!gone && Date.now() - t < max && Date.now() - last < ms) await nap(100);
   };
+  // Silence before its first word is not being ready: started by the system and not from a terminal, it takes seconds to draw anything.
+  const shows = async (what, max) => {
+    for (const t = Date.now(); !gone && Date.now() - t < max; await nap(100))
+      if (what.test(plainText(out))) return true;
+    return false;
+  };
   try {
-    await nap(700);
-    await quiet(900, 12_000);
+    await shows(/Trust this workspace|→/, 25_000);
+    await quiet(700, 12_000);
     if (/Trust this workspace/.test(plainText(out))) {
       out = '';
       p.write('a');
-      await nap(500);
-      await quiet(1200, 12_000);
+      await shows(/→/, 12_000);
+      await quiet(700, 12_000);
     }
     out = '';
     p.write('/usage');
-    await nap(700);
+    await shows(/→ \/usage\s+\S/, 8000); // the command in its menu, and not only the letters just typed
+    await quiet(300, 3000);
     p.write('\r');
-    for (let i = 0; i < 120 && !gone; i++) {
-      await nap(150);
-      if (/Included\s+[\d.]+% used[\s\S]*(On-Demand|Esc to close)/.test(plainText(out))) break;
-    }
+    await shows(/Included\s+[\d.]+% used[\s\S]*(On-Demand|Esc to close)/, 20_000);
     return fromCursor(plainText(out));
   } finally {
     try {
@@ -215,6 +221,9 @@ export class Usage {
     if (file)
       try {
         this.now = JSON.parse(readFileSync(file, 'utf8'));
+        for (const l of this.now.cursor?.limits ?? []) // saved by a version that believed its page, which calls every plan a month
+          if (l.label === 'This month' && !l.long && Date.parse(l.resets) - Date.parse(this.now.cursor.at) <= LONG)
+            l.label = 'This week';
       } catch {} // the last numbers survive a restart
     this.ask = {
       codex: async () => fromCodex(await codex()),

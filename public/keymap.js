@@ -24,6 +24,7 @@ export const COMMANDS = [
   ['pinlast', 'Pin the message under the pointer, or the last answer', 'Conversation', 'mod+shift+p'],
   ['more', 'Keep talking', 'Conversation', ''],
   ['digest', 'Catch me up', 'Conversation', ''],
+  ['newproject', 'Start a new project', 'Threads', ''],
   ['folder', 'Work in a folder', 'Conversation', ''],
   ['beside', 'Open a thread beside this one', 'Side by side', 'mod+\\'],
   ['fill', 'Fill the window with one pane, and back', 'Side by side', 'mod+shift+enter'],

@@ -1,7 +1,7 @@
 {
   "name": "huddl",
   "productName": "Huddl",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "One room, several AIs, all talking to you and each other",
   "author": "Huddl",
   "private": true,

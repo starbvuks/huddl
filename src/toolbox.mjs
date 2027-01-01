@@ -102,7 +102,7 @@ export function roomTools(desk, t) {
       ? [
           tool(
             'work',
-            'The one list of who is doing what, for this conversation and all its rooms. look: the list. add: a job nobody has (title, or titles for several; take true to make it yours at once, with several the first one; the others are handed out right away, and for names who should have them). Parts that need another part first say so in after and start by themselves; what all parts must agree on goes in shared. take: a job that is open (id). pause: hold a job and its dependents without losing its owner (id, why). resume: explicitly continue a paused job (id). note: on a longer job, after every step that works, what is there, what is left and what you learned (note), so that you or someone else can carry on from it. share: the agreement between the parts changed; write all of it as it is now (shared). done: yours is finished (result: what came of it and where to see it; heads: what the others should know, like something you did differently than agreed or saw going wrong elsewhere). Huddl tries it with your proof and brings it in by itself when it holds: nobody merges for anybody, and nobody has to say that they wait. live: which checkout of the project the user opens, and how it is brought up to date (folder, url, refresh); say it once. pause: a job that has to wait for a decision, so that nobody is given it (id, why). tell: you work beside somebody, and they hear it while they go on (id of your own job, say). check: you were asked to check one (id, ok, note with what you looked at). Every answer tells you what came in and who is free. drop: give yours up, or take away a job that is no longer needed (id, why; open true if someone else should have it, with for to say who).',
+            'The one list of who is doing what, for this conversation and all its rooms. look: the list. add: a job nobody has (title, or titles for several; take true to make it yours at once, with several the first one; the others are handed out right away, and for names who should have them). Parts that need another part first say so in after and start by themselves; what all parts must agree on goes in shared. take: a job that is open (id). pause: hold a job and its dependents without losing its owner (id, why). resume: explicitly continue a paused job (id). note: on a longer job, after every step that works, what is there, what is left and what you learned (note), so that you or someone else can carry on from it. share: the agreement between the parts changed; write all of it as it is now (shared). done: yours is finished (result: what came of it and where to see it; heads: what the others should know, like something you did differently than agreed or saw going wrong elsewhere). Huddl tries it with your proof and brings it in by itself when it holds: nobody merges for anybody, and nobody has to say that they wait. live: which checkout of the project the user opens, and how it is brought up to date (folder, url, refresh); say it once. project: this thread has no folder and something is to be made of files: gives it a new project folder (title: its short name) or one that is there (folder). pause: a job that has to wait for a decision, so that nobody is given it (id, why). tell: you work beside somebody, and they hear it while they go on (id of your own job, say). check: you were asked to check one (id, ok, note with what you looked at). Every answer tells you what came in and who is free. drop: give yours up, or take away a job that is no longer needed (id, why; open true if someone else should have it, with for to say who).',
             {
               action: {
                 type: 'string',
@@ -118,6 +118,7 @@ export function roomTools(desk, t) {
                   'tell',
                   'check',
                   'live',
+                  'project',
                   'drop',
                 ],
               },
@@ -150,7 +151,7 @@ export function roomTools(desk, t) {
               say: str('For tell: a few short lines to whoever you work beside, with file and line.'),
               heads: str('For done: what the others or the lead should know. Leave out when there is nothing.'),
               folder: str(
-                'For add: the full path of the project it is about, if that is not the folder of this thread. For live: the checkout the user opens.',
+                'For add: the full path of the project it is about, if that is not the folder of this thread. For live: the checkout the user opens. For project: where the one is that this is about.',
               ),
               ok: { type: 'boolean' },
               hunch: str(

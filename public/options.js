@@ -988,6 +988,21 @@ export const PAGES = [
         ],
       ],
       [
+        'New projects',
+        [
+          {
+            k: 'newIn',
+            kind: 'folder',
+            name: 'Where they go',
+            sub: 'Each gets a folder there. So does a thread without a project once something is built in it',
+            def: '',
+            ...plain,
+            keep: true,
+            words: 'folder directory location project create default path',
+          },
+        ],
+      ],
+      [
         'What they may do',
         [
           ...MAY,
@@ -1152,6 +1167,7 @@ export function clean(k, v) {
   if (o.kind === 'slide') return /^\d{1,3}$/.test(v) && +v <= 100 ? String(+v) : undefined;
   if (o.kind === 'accent') return NAMED.includes(v) ? v : /^#[\da-f]{6}$/i.test(v) ? v.toLowerCase() : undefined;
   if (o.kind === 'mono') return v === '' || (typeof v === 'string' && FONT.test(v)) ? v : undefined;
+  if (o.kind === 'folder') return typeof v === 'string' && v.length < 400 && !/[\n\0]/.test(v) ? v : undefined;
   if (o.kind === 'time') return TIME.test(v) ? v : undefined;
   if (o.kind === 'tabs') return typeof v === 'string' && /^(-?[a-z]{1,20}(,|$)){0,30}$/.test(v) ? v : undefined;
   if (o.kind === 'pause') return /^\d{1,15}$/.test(v) ? String(v) : undefined;

@@ -12,7 +12,7 @@ const refuse = text => {
 const urlOf = p => p.split('/').map(encodeURIComponent).join('/');
 
 export class Places {
-  /** @param {{ threads: Map<string, any>, rooms: any, copies: any, settings: any, showing: any, finder: any, ports: number[] }} parts */
+  /** @param {{ scratch: string, threads: Map<string, any>, rooms: any, copies: any, settings: any, showing: any, finder: any, ports: number[] }} parts */
   constructor(parts) {
     Object.assign(this, parts);
   }
@@ -68,6 +68,7 @@ export class Places {
       isTop = this.rooms.top(t) === t;
     if (m.own && isTop) return this.copies.fresh(m.own);
     if (this.settings.now.own === false || !isTop || !m.folder || m.own || m.guest || m.shared || !m.hands) return;
+    if (m.began === m.folder) return; // begun here: there is no main one yet that has to stay as it is
     const was = m.folder,
       c = await this.copies.own(this.of(t), text, crypto.randomUUID().slice(0, 4));
     if (!c) return;
@@ -91,11 +92,57 @@ export class Places {
     const { own } = t.meta;
     return `This thread works in ${t.meta.folder} from now on${own ? `, a copy of ${own.root} on its own branch ${own.branch}: put everything together there, commit there, and leave ${own.root} alone` : ''}.`;
   }
+  /**
+   * Something is to be made in a thread that has no project: it gets one, before the first file is written. A new folder by
+   * `name`, or the `folder` of one that is there. In a room and in the thread it belongs to it is the same one; what is made
+   * in a DM stays between those two. Answers with what whoever asked is told.
+   */
+  async begin(t, { by, name = '', folder = '' }) {
+    const own = !!t.meta.dm,
+      top = own ? t : this.rooms.top(t);
+    if (top.meta.guest || top.meta.shared) refuse('This thread is shared, so it works without a folder.');
+    if (!top.meta.hands) refuse('The user lets nobody here write files.');
+    // Two of them may think of it in the same moment. The second one gets what the first one made.
+    top.beginning = (top.beginning ?? Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        if (top.meta.folder) return false;
+        const fresh = !folder,
+          at = fresh ? (await this.finder.project({ as: name })).path : await this.folder(folder);
+        for (const r of own ? [t] : this.everyRoom(top))
+          r.edit({ folder: at, own: null, ...(fresh ? { began: at } : {}) });
+        this.rooms.log(t, by, `${fresh ? 'Started a new project' : 'Work goes'} in ${at}`, {
+          was: 'Huddl',
+          detail: fresh
+            ? 'This thread had no project, and something is being made now. To have it elsewhere, pick another folder at the top of the thread.'
+            : '',
+        });
+        return fresh;
+      });
+    const fresh = await top.beginning,
+      at = top.meta.folder;
+    return `${fresh ? `This thread has its own new project now: ${at}` : `This thread works in ${at}`}. Everything you make goes there, with its full path: a command you run now may still start somewhere else.${fresh && existsSync(path.join(full(at), '.git')) ? ' It has Git with an empty first commit. Commit what works.' : ''}`;
+  }
+  /** A file was written where nobody finds it again, because the thread has no project. Whoever wrote it hears it, once. */
+  stray(t, act) {
+    if (t.meta.folder || t.meta.side || t.meta.guest || t.toldStray || act.state !== 'done' || !act.folder) return;
+    const at = path.resolve(full(act.folder));
+    if (at !== this.scratch && !at.startsWith(this.scratch + path.sep)) return;
+    t.toldStray = true;
+    t.whisper(
+      act.by,
+      `What you just wrote lies in ${short(at)}, a folder of Huddl's own that the user never sees. When it is something to keep, give this thread a project now: the room's tool work with action project and a short name. Then move your files there and go on there. When it was only to try something, leave it.`,
+    );
+  }
   /** Goes back to the project itself when the copy a thread worked in was cleared away. */
   mend(t) {
     const top = this.rooms.top(t),
       { own } = top.meta;
     if (own && !existsSync(own.path)) this.#move(top, own.was, null);
+    // Renamed, moved, deleted, or on a drive that is not there. Nobody can start in it, and what they say then sounds like something else.
+    const { folder } = t.meta.dm ? t.meta : top.meta;
+    if (folder && !top.meta.guest && !existsSync(full(folder)))
+      refuse(`${folder} is not there any more. If you moved or renamed it, pick it again at the top of the thread.`);
   }
 
   /** The Code tab: the state of the folder, of the thread's own branch, and of each copy a builder works in. */

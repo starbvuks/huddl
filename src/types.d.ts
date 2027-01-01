@@ -215,6 +215,7 @@ export interface WorkParts {
   spare?: (provider: string) => number;
   copies?: any;
   settle?: any;
+  begin?: any;
   build?: any;
   wisdom?: any;
   /** How long a job may stand still, and how long a test may take before it goes on by itself. In milliseconds. */

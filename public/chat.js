@@ -772,7 +772,7 @@ const opening = () => {
   return `<div class="begin">${
     folder
       ? `<button class="bRow is" data-do="folder" data-tip="${esc(folder)}">${ui['folder-open']}<b class="cut">${esc(at?.[2] ?? folder)}</b><small class="cut">${esc(at?.[1] ?? '')}</small><span>Change</span></button>`
-      : `<div class="near"></div><button class="bRow" data-do="folder">${ui['folder-open']}<span class="cut">Open another project</span></button>`
+      : `<div class="near"></div><button class="bRow" data-do="folder">${ui['folder-open']}<span class="cut">Open another project</span></button><button class="bRow" data-do="newProject">${ui['folder-plus']}<span class="cut">New project</span></button>`
   }${brings() ? `<button class="bRow" data-do="bringIn">${ui.history}<span class="cut">Bring in a conversation</span><small class="cut">Claude Code, Codex, T3 Code</small></button>` : ''}</div>`;
 };
 export function hello() {

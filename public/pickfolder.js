@@ -20,11 +20,11 @@ const row = (r, i, on, inside) =>
   `<div class="frow${i === on ? ' on' : ''}" data-i="${i}" role="option" aria-selected="${i === on}"${r.about ? ` data-tip="${esc(r.about)}"` : ''}>${ui[r.project ? 'folder-open' : 'folder']}<span class="grow cut"><b>${esc(r.name)}</b>${sayIt(r) ? `<i>${esc(sayIt(r))}</i>` : ''}${inside ? '' : `<small class="cut">${esc(above(r.path))}</small>`}</span>${r.project && r.when ? `<time>${ago(r.when)}</time>` : ''}${inside ? `<button class="btn" data-use="${i}">Work here</button>${ui['chevron-right']}` : `<button class="ib" data-in="${i}" aria-label="Look inside" data-tip="Look inside">${ui['chevron-right']}</button>`}</div>`;
 
 let last = null; // what was there the last time, so it is there at once
-/** @param {Element} at @param {{ now?: string, choose: (path: string) => any }} o */
-export function pickFolder(at, { now = '', choose }) {
+/** @param {Element} at @param {{ now?: string, begin?: boolean, only?: boolean, choose: (path: string, began?: boolean) => any }} o */
+export function pickFolder(at, { now = '', begin = false, only = false, choose }) {
   const box = show(
     at,
-    `<label class="find">${ui.search}<input placeholder="Find a project, or paste a path" aria-label="Find a project" autocomplete="off" spellcheck="false"></label><div class="fwhere"><nav class="fplaces scroll" aria-label="Places"></nav><div class="fmain"><div class="fcrumbs" hidden></div><div class="flist scroll" role="listbox"></div></div></div><div class="ffoot"></div>`,
+    `<label class="find">${ui.search}<input placeholder="Find a project, or paste a path or a GitHub link" aria-label="Find a project" autocomplete="off" spellcheck="false"></label><div class="fwhere"><nav class="fplaces scroll" aria-label="Places"></nav><div class="fmain"><div class="fcrumbs" hidden></div><div class="flist scroll" role="listbox"></div></div></div><div class="ffoot"></div>`,
     { cls: 'folders' },
   );
   if (!box) return;
@@ -36,13 +36,17 @@ export function pickFolder(at, { now = '', choose }) {
     rows = [],
     on = 0,
     turn = 0,
-    making = false,
+    making = begin,
+    usual = '', // where a new project goes when the user does not say
+    called = '', // what the new project is called, as far as it was typed
+    busy = false,
     failed = '';
   const typed = () => input.value.trim(),
-    take = p => {
+    take = (p, began = false) => {
       shut();
-      choose(p);
-    };
+      choose(p, began);
+    },
+    into = () => here?.into ?? here?.path ?? usual;
   const draw = () => {
     if (!box.isConnected) return;
     const q = typed(),
@@ -77,19 +81,24 @@ export function pickFolder(at, { now = '', choose }) {
         ? `<p class="quiet pad">${esc(failed)}</p>`
         : wait && !rows.length
           ? loader(here ? 'Opening' : 'Looking for your projects')
-          : `${inside.map((r, i) => row(r, i, on, true)).join('')}${here && others.length ? '<h4>Elsewhere</h4>' : ''}${others.map((r, i) => row(r, inside.length + i, on, false)).join('')}${here?.more && !q ? `<p class="quiet pad">${here.more} more. Type a name to find them.</p>` : ''}` ||
-            `<p class="quiet pad">${here && !q ? 'No folders in here.' : `Nothing called “${esc(q)}”. Look through your folders on the left.`}</p>`,
+          : `${found?.web && found.q === q && !only ? `<div class="fweb">${ui['git-branch'] ?? ui.download}<span class="grow"><b class="cut">${esc(found.web)}</b><small class="cut">${busy ? `Getting it into ${esc(found.into)}` : `Goes in ${esc(found.into)}`}</small></span><button class="btn main" data-do2="bring"${busy ? ' disabled' : ''}>${busy ? 'Getting it' : 'Get it'}</button></div>${others.length ? '<h4>Here already</h4>' : ''}` : ''}${inside.map((r, i) => row(r, i, on, true)).join('')}${here && others.length ? '<h4>Elsewhere</h4>' : ''}${others.map((r, i) => row(r, inside.length + i, on, false)).join('')}${here?.more && !q ? `<p class="quiet pad">${here.more} more. Type a name to find them.</p>` : ''}` ||
+            `<p class="quiet pad">${here && !q ? 'No folders in here.' : `Nothing called “${esc(q)}”. Look through your folders on the left${only ? '' : ', or begin it'}.`}</p>${!q || only || /[\\/]/.test(q) ? '' : `<button class="btn fnew" data-do2="new" data-name="${esc(q)}">${ui['folder-plus']}<span class="cut">New project “${esc(q)}”</span></button>`}`,
     );
+    const none = now ? `<button class="btn" data-do2="none">${only ? 'Let Huddl choose' : 'No folder'}</button>` : '',
+      begins = only ? none : `<button class="btn" data-do2="new">${ui['folder-plus']}New project</button>`;
+    box.classList.toggle('making', making);
+    box.classList.toggle('only', only);
     setHtml(
       foot,
       making
-        ? `<input class="field" maxlength="120" placeholder="Name of the new folder" aria-label="Name of the new folder" autocomplete="off" spellcheck="false"><button class="btn" data-do2="stop">Cancel</button><button class="btn main" data-do2="make">Make it</button>`
+        ? `<input class="field" maxlength="60" placeholder="Name of the new project" aria-label="Name of the new project" autocomplete="off" spellcheck="false"><button class="btn" data-do2="stop">Cancel</button><button class="btn main" data-do2="make">${busy ? 'Creating' : 'Create'}</button><small class="cut">${into() ? `Goes in ${esc(into())}. Open another folder above to have it there.` : ''}</small>`
         : here
-          ? `<button class="btn" data-do2="new">${ui['folder-plus']}New folder</button><span class="grow"></span><button class="btn main" data-do2="here"${here.can ? '' : ' disabled'}><span class="cut">${here.can ? `Work in ${esc(here.name)}` : 'Pick a folder'}</span></button>`
-          : now
-            ? `<span class="grow cut quiet">Now: ${esc(now)}</span><button class="btn" data-do2="none">No folder</button>`
-            : '',
+          ? `${begins}<span class="grow"></span><button class="btn main" data-do2="here"${here.can ? '' : ' disabled'}><span class="cut">${here.can ? `${only ? 'Use' : 'Work in'} ${esc(here.name)}` : 'Pick a folder'}</span></button>`
+          : `${begins}<span class="grow cut quiet">${now ? `Now: ${esc(now)}` : ''}</span>${only ? '' : none}`,
     );
+    const field = making && foot.querySelector('input');
+    if (field && field.value !== called) field.value = called;
+    if (making) foot.querySelector('[data-do2="make"]').disabled = busy || !called.trim() || !into();
     foot.hidden = !foot.childElementCount;
   };
   const seen = () => out.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
@@ -113,7 +122,6 @@ export function pickFolder(at, { now = '', choose }) {
     const mine = ++turn;
     failed = '';
     input.value = '';
-    making = false;
     on = 0;
     if (p === '') {
       here = null;
@@ -136,17 +144,64 @@ export function pickFolder(at, { now = '', choose }) {
     }
     draw();
     out.scrollTop = 0;
-    input.focus();
+    (making ? foot.querySelector('input') : input).focus();
+  };
+  // A new project: its name, and where it goes. That is where the others are, until another folder is opened above.
+  const start = async (name = called) => {
+    making = true;
+    called = name;
+    input.value = '';
+    draw();
+    foot.querySelector('input').focus();
+    if (here) return;
+    const mine = ++turn;
+    try {
+      const got = await api('folders?new=1');
+      if (mine !== turn || !box.isConnected) return;
+      here = got;
+      usual = got.into;
+      starts = got.places;
+    } catch (e) {
+      if (mine !== turn) return;
+      failed = e.message;
+    }
+    draw();
+    foot.querySelector('input')?.focus();
   };
   const make = async () => {
-    const name = foot.querySelector('input').value.trim();
-    if (!name) return;
+    const name = called.trim();
+    if (!name || busy || !into()) return;
+    busy = true;
+    draw();
     try {
-      const { path } = await api('folders', { in: here.path, name });
-      go(path);
+      const { path } = await api('folders', { ...(!here || here.into ? {} : { in: here.path }), name, project: true });
+      last = null;
+      take(path, true);
     } catch (e) {
       note(e.message);
+      busy = false;
+      draw();
     }
+  };
+  const bring = async () => {
+    if (busy) return;
+    const web = typed();
+    busy = true;
+    draw();
+    try {
+      const { path } = await api('folders', { web });
+      last = null;
+      if (box.isConnected) take(path);
+      else note(`It is in ${path}`);
+    } catch (e) {
+      note(e.message);
+      busy = false;
+      draw();
+    }
+  };
+  foot.oninput = e => {
+    called = e.target.value;
+    foot.querySelector('[data-do2="make"]').disabled = !called.trim() || !into();
   };
   input.oninput = () => {
     on = 0;
@@ -174,9 +229,10 @@ export function pickFolder(at, { now = '', choose }) {
       go(here.up);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (here?.can && cmdKey(e)) take(here.path);
-      else if (rows[on] && here?.rows.includes(rows[on]) && !cmdKey(e)) go(rows[on].path);
+      if (here?.can && cmdKey(e) && !making) take(here.path);
+      else if (rows[on] && (making || (here?.rows.includes(rows[on]) && !cmdKey(e)))) go(rows[on].path);
       else if (rows[on]) take(rows[on].path);
+      else out.querySelector('.fnew, .fweb .btn')?.click();
     }
   };
   box.addEventListener('click', e => {
@@ -190,17 +246,17 @@ export function pickFolder(at, { now = '', choose }) {
         here: () => take(here.path),
         none: () => take(''),
         make,
-        new: () => {
-          making = true;
-          draw();
-          foot.querySelector('input').focus();
-        },
+        bring,
+        new: () => start(b.dataset.name),
         stop: () => {
           making = false;
-          draw();
+          if (here?.into) go('');
+          else draw();
+          input.focus();
         },
       })[b.dataset.do2]();
-    else if (r) here?.rows.includes(rows[r.dataset.i]) ? go(rows[r.dataset.i].path) : take(rows[r.dataset.i].path);
+    else if (r)
+      making || here?.rows.includes(rows[r.dataset.i]) ? go(rows[r.dataset.i].path) : take(rows[r.dataset.i].path);
   });
   draw();
   placePop(false);
@@ -211,12 +267,18 @@ export function pickFolder(at, { now = '', choose }) {
   if (box.offsetTop < strip + 8) box.style.top = `${strip + 8}px`;
   if (a.width) box.style.left = `${Math.max(8, Math.min(x, innerWidth - box.offsetWidth - 8))}px`;
   input.focus();
-  search();
+  if (begin) start();
+  else if (only)
+    api('folders?new=1').then(
+      d => go(d.into === d.path ? d.path : '~'),
+      () => go('~'),
+    );
+  else search();
   // Where looking around can start does not change often: it comes a moment later the first time.
   if (!starts.length)
     api('folders')
       .then(d => {
-        starts = d.places;
+        starts = starts.length ? starts : d.places;
         if (last) last.starts = starts;
         draw();
       })

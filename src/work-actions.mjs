@@ -61,6 +61,16 @@ async function tell(work, { t, me, seat, a }) {
   return (await work.beside(t, seat, on, say)) ? `${j.whose} heard it.` : `${j.whose} reads it with the next step.`;
 }
 
+// The thread gets a project before the first file of it is written.
+async function project(work, { t, by, a }) {
+  const name = clean(a.title, 80),
+    folder = clean(a.folder, 400);
+  if (!work.begin) throw new Error('That cannot be done here.');
+  if (!name && !folder)
+    throw new Error('Say what the project is called in title, or in folder where it is when it is there already.');
+  return work.begin(t, { by, name, folder });
+}
+
 /* ---------- jobs come onto the list ---------- */
 // A job that is nothing but trying out what is another job: that belongs to it, and Huddl tries it as well.
 const ONLY_TRIES =
@@ -140,6 +150,10 @@ async function add(work, { t, by, me, a }) {
   const own = wants && work.mine(t, by).find(j => alike(j.title, titles[0])),
     mine = own && !own.copy ? await work.start(t, own, me) : own;
   work.deal(t);
+  if (work.begin && !top.meta.folder && !top.meta.guest && !a.folder)
+    out.push(
+      'This thread has no project. If any of this is made of files, give it one before the first is written, with action project, so that everybody writes in the same place.',
+    );
   const lines = jobs => jobs.map(j => work.line(t, j, me)).join('\n'),
     given = work.live(t).filter(j => titles.includes(j.title) && j.by && j.by !== me),
     others = there.filter(j => j.from !== me && !titles.some(x => alike(j.title, x)));
@@ -569,4 +583,4 @@ async function drop(work, { t, me, a }) {
 const pause = (work, { t, by, a }) => work.setPaused(t, a, by);
 
 /** @type {Record<string, (work: any, asked: Asked) => any>} */
-export const ACTIONS = { look, tell, add, take, note, share, done, check, pause, resume: pause, live, drop };
+export const ACTIONS = { look, tell, add, take, note, share, done, check, pause, resume: pause, live, project, drop };

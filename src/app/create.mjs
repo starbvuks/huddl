@@ -3,6 +3,8 @@
 import { Ahead } from '../ahead.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { shortGuide } from '../drawing.mjs';
 import { Air } from '../air.mjs';
 import { Bringin } from '../bringin.mjs';
 import { Budgets } from '../budgets.mjs';
@@ -102,6 +104,7 @@ const PROVIDER_NAMES = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', kim
  * @property {(force?: boolean) => Promise<any>} measure
  * @property {(provider: string) => number} spare how much of a plan is left, from 0 to 1
  * @property {string} visualGuide how a model draws something in the chat
+ * @property {string} visualWhole the same with every block there is, for one that cannot open files
  *
  * The talk:
  * @property {Map<string, any>} threads every thread and room that is there, by id
@@ -191,7 +194,10 @@ function tellAll(app, type, data) {
   if (data.thread && ['act', 'message', 'report', 'thread', 'job', 'trace'].includes(type))
     app.frames?.saw(type, t, data);
   if (t && type === 'act') app.devices?.saw(t, data.act).catch(() => {});
-  if (t && type === 'act' && data.act?.kind === 'file') app.live.acted(t, data.act);
+  if (t && type === 'act' && data.act?.kind === 'file') {
+    app.live.acted(t, data.act);
+    app.places?.stray(t, data.act);
+  }
   app.outbox.send(type, data);
 }
 const backUp = ({ store }) => store.backup().catch(e => console.error('Backup failed:', e.message));
@@ -212,7 +218,9 @@ async function makeGround(app, { data }) {
   const providers = new Providers(cwd);
   app.providers = providers;
   app.recall = new Recall(data);
-  app.visualGuide = await readFile(new URL('../../public/vendor/prompt.txt', import.meta.url), 'utf8').catch(() => '');
+  const guide = new URL('../../public/vendor/prompt.txt', import.meta.url);
+  app.visualWhole = await readFile(guide, 'utf8').catch(() => '');
+  app.visualGuide = shortGuide(app.visualWhole, fileURLToPath(guide));
   providers.warm.guide = app.visualGuide;
   app.vault = new Vault({ data });
   app.catalog = null;
@@ -341,6 +349,7 @@ function makeWork(app, { data, port }) {
     build: app.build,
     wisdom: new Wisdom({ dir: path.join(data, 'wisdom'), build: app.build, threads: () => threads.values() }),
     settle: (t, folder, text) => app.places.settleIn(t, folder, text),
+    begin: (t, o) => app.places.begin(t, o),
   });
   const { work } = app;
   work.air = new Air({ rooms, work });
@@ -500,8 +509,9 @@ function makeCodeViews(app, { data, port, host }) {
       return !!at && dirs.some(d => at === d || at.startsWith(d + path.sep));
     },
   });
-  app.finder = new Finder({ data, threads });
+  app.finder = new Finder({ data, threads, settings });
   app.places = new Places({
+    scratch: path.join(data, 'empty'),
     threads,
     finder: app.finder,
     rooms,

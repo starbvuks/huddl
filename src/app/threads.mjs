@@ -64,7 +64,10 @@ export function openThread(app, id, events, defaults) {
     bringin: app.bringin,
     find: (text, r) => find(app, text, r),
     load: f => files.load(f.at ?? id, f),
-    prefs: () => ({ ...app.settings.now, visual: app.settings.now.visuals ? app.visualGuide : '' }),
+    prefs: () => ({
+      ...app.settings.now,
+      ...(app.settings.now.visuals ? { visual: app.visualGuide, blind: app.visualWhole } : {}),
+    }),
   });
   threads.set(id, t);
   return t;

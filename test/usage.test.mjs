@@ -47,7 +47,7 @@ test("each tool's own words become the same few numbers", () => {
     ],
   );
   const said = more => fromKimi({ kind: 'ok', quota: { usages: { monthTotal: { usedRatio: 0.1 }, ...more } } }).says;
-  assert.match(said({}), /two Kimi gives for coding/);
+  assert.match(said({}), /what Kimi counts/);
   assert.equal(said({ limit7d: { usedRatio: 0.2 } }), undefined);
   assert.throws(() => fromKimi({ kind: 'error', message: 'sign in' }), /sign in/);
   assert.deepEqual(fromClaude('nothing useful'), { limits: [] });
@@ -246,4 +246,48 @@ test('OpenCode: its plan has three limits, and no plan means none', () => {
   );
   assert.ok(u.limits[0].resets.startsWith('20'));
   assert.deepEqual(fromOpenCode({ data: { workspace: {} } }), { limits: [] });
+});
+test('Cursor: its page is read although the tool takes seconds to draw anything and loses what is typed before', {
+  skip: process.platform === 'win32',
+}, async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'cursor-')),
+    was = process.env.PATH;
+  t.after(async () => {
+    process.env.PATH = was;
+    await rm(dir, { recursive: true, force: true });
+  });
+  await writeFile(
+    path.join(dir, 'cursor-agent'),
+    `#!${process.execPath}
+process.stdin.setRawMode(true); process.stdin.resume();
+setTimeout(() => {
+  let typed = '';
+  process.stdout.write('  Cursor Agent\\r\\n  \\u2192 Plan, search, build anything\\r\\n');
+  process.stdin.on('data', d => {
+    for (const c of String(d)) {
+      if (c !== '\\r') { typed += c; if (typed === '/usage') setTimeout(() => { process.stdout.write('  \\u2192 /usage\\r\\n   \\u2192 /usage      Show plan\\r\\n'); typed = 'ready'; }, 900); continue; }
+      if (typed === 'ready') process.stdout.write('Usage \\u2022 Ultra   Monthly plan\\r\\nResets Jan 7\\r\\nIncluded  30% used\\r\\nEsc to close\\r\\n');
+    }
+  });
+}, 2000);
+process.stdin.once('data', () => {});
+`,
+    { mode: 0o755 },
+  );
+  process.env.PATH = `${dir}:${was}`;
+  const got = await new Usage({ cwd: dir, counts: () => ({}) }).ask.cursor();
+  assert.deepEqual([got.limits[0].used, got.plan], [30, 'Cursor Ultra']);
+});
+test('a saved number of Cursor gets its right name at once, not only once it is read again', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'cursor-')),
+    file = path.join(dir, 'usage.json'),
+    saved = async (more, at) => {
+      const l = { label: 'This month', used: 27, resets: '2027-01-07T06:00:00Z', ...more };
+      await writeFile(file, JSON.stringify({ cursor: { limits: [l], at } }));
+      return new Usage({ cwd: dir, file, counts: () => ({}) }).now.cursor.limits[0].label;
+    };
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  assert.equal(await saved({}, '2027-01-01T08:45:00Z'), 'This week');
+  assert.equal(await saved({}, '2026-12-20T08:45:00Z'), 'This month');
+  assert.equal(await saved({ long: true }, '2027-01-05T08:45:00Z'), 'This month');
 });

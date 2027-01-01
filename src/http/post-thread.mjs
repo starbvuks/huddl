@@ -24,6 +24,7 @@ export async function edit({ app, t, b, end }) {
     p = settings.forThread(b);
   if (typeof b.folder === 'string')
     Object.assign(p, { folder: b.folder ? await places.folder(b.folder) : '', own: null });
+  if (p.folder && b.began === true) p.began = p.folder;
   if (p.archived === false && t.meta.archived) p.back = new Date().toISOString();
   if (p.seats) p.seats = p.seats.map(s => sameSeat(t.seat(s.id), s, b.about?.[s.id]));
   if (p.seats?.some(s => s.ice) && !p.seats.some(s => !s.muted && s.away !== 'left'))

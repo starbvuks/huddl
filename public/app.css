@@ -905,6 +905,9 @@ header.top {
   text-align: center;
   padding-top: 24vh;
 }
+.hello:has(.begin) {
+  padding: max(20px, 24vh - 64px) 0 24px;
+}
 .crowd {
   display: flex;
   justify-content: center;
@@ -4708,6 +4711,55 @@ button.purpose:hover {
 .ffoot .field {
   flex: 1;
   min-width: 0;
+}
+/* Naming a new project: the list only says where it goes. */
+#pop.making .ffoot {
+  flex-wrap: wrap;
+}
+#pop:is(.making, .only) .frow .btn {
+  display: none;
+}
+#pop.making .frow.on:not(:hover) {
+  background: none;
+}
+.ffoot small {
+  flex-basis: 100%;
+  padding: 0 2px 2px;
+  color: var(--faint);
+  font-size: 12px;
+}
+.ffoot small:empty {
+  display: none;
+}
+/* A project from the web: one line, and the button that brings it here. */
+.fweb {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px 8px 9px;
+}
+.fweb > svg {
+  flex: none;
+  color: var(--faint);
+  font-size: 15px;
+}
+.fweb span {
+  min-width: 0;
+}
+.fweb b,
+.fweb small {
+  display: block;
+}
+.fweb b {
+  font-weight: 500;
+}
+.fweb small {
+  color: var(--faint);
+  font-size: 12px;
+}
+.fnew {
+  max-width: calc(100% - 18px);
+  margin: 2px 9px;
 }
 @media (max-width: 560px) {
   .fwhere {

@@ -361,6 +361,8 @@ function folder({ t, r, fresh }) {
     known = r.folder === now,
     { own } = t.top().meta;
   r.folder = now;
+  if (!now && !known && fresh && t.work?.begin && t.meta.hands && !t.guest() && !t.meta.side)
+    return "This thread has no project folder, and for talking it needs none. Before you write the first file of something the user wants to keep (an app, a site, a script), give it one: the room's tool work, action project, with a short name as title, or with folder when it is about a project that is there already. The user sees where it is. Papers go through the room's tool report as always.";
   if (!now || t.walled() || (known && !fresh)) return '';
   return `This thread works in the folder ${now}. Commands run there unless you say otherwise. Before you change anything there, read what it says about itself (AGENTS.md, CLAUDE.md, README) and look at the state of its Git, and leave work that is not yours alone.${own ? ` It is a copy of ${own.root} on its own branch, ${own.branch}, made from ${own.from} for this thread. Commit your work there as you go. Do not merge it into ${own.from}, do not push, and do not change ${own.root}: the user brings it in with one click when they are happy. Settings with keys stayed there; read them from there if something needs them.` : ''}`;
 }

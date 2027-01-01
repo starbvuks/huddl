@@ -76,7 +76,8 @@ export const GET = {
         ? { rows: await app.finder.meant(asked.get('named')) }
         : await app.finder.search(asked.get('q') ?? '', asked.has('few') ? 6 : 40),
     ),
-  '/api/folders': async ({ app, asked, json }) => json(await app.finder.browse(asked.get('p') ?? '')),
+  '/api/folders': async ({ app, asked, json }) =>
+    json(await (asked.has('new') ? app.finder.toBegin() : app.finder.browse(asked.get('p') ?? ''))),
   '/api/setup': async ({ app, json }) => json(await app.setup.status()),
   '/api/keys': ({ app, json }) => json(app.keys.view()),
   '/api/agents': async ({ app, json }) => {

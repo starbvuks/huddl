@@ -33,6 +33,7 @@ export class Work {
     nearMs = NEAR_MS,
     copies = null,
     settle = null,
+    begin = null,
     build = null,
     wisdom = null,
     quickMs = 25_000,
@@ -44,6 +45,7 @@ export class Work {
     this.nearMs = nearMs;
     this.copies = copies;
     this.settle = settle;
+    this.begin = begin;
     this.build = build;
     this.wisdom = wisdom;
     this.quickMs = quickMs;
@@ -1117,7 +1119,7 @@ export class Work {
         'The user has put you on ice, so nothing new now. Keep what is left with action note, and end your turn with PASS.',
       );
     if (!Object.hasOwn(ACTIONS, a.action))
-      throw new Error('Actions: look, add, take, note, share, done, check, pause, resume, live, drop.');
+      throw new Error('Actions: look, add, take, note, share, done, check, pause, resume, live, project, drop.');
     return ACTIONS[a.action](this, { t, by, seat, me: soul(t, seat), a });
   }
   // What is called done is tried by Huddl, not believed. Holds it, it comes in by itself; holds it not, whoever made it hears what was seen while they still have it all in mind.

@@ -1,9 +1,11 @@
 // Finds the projects of this computer, and shows its folders: what the user picks a thread's folder from.
+import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { asClaude, clouds, drives } from '../find/walk.mjs';
+import { bring, folderName, freeName, onTheWeb, usualPlace, withHistory } from '../find/begin.mjs';
 import { rank, spoken, twins } from '../find/rank.mjs';
 import { HOME, WIN, end, full, placeOf, shortPath as short, startOwn, swap, yields } from '../platform.mjs';
 
@@ -40,8 +42,9 @@ export class Finder {
   #places = null; // all of it as one list, put together again when something changed
   #made = 0;
   #asked = { q: '', at: 0 }; // what was typed last, and since when
-  /** @param {{ data: string, threads: Map<string, any>, begin?: typeof startOwn }} o */
-  constructor({ data, threads, begin = startOwn }) {
+  /** @param {{ data: string, threads: Map<string, any>, settings?: any, begin?: typeof startOwn }} o */
+  constructor({ data, threads, settings = null, begin = startOwn }) {
+    this.settings = settings;
     this.#file = path.join(data, 'places.json');
     this.#threads = threads;
     this.begin = begin;
@@ -169,6 +172,16 @@ export class Finder {
   /** What fits what was typed, the likeliest first. Without a word: what the user works on. */
   async search(typed = '', most = 40) {
     await this.ready;
+    const web = onTheWeb(typed);
+    if (web) {
+      const here = this.#list().filter(p => p.project && p.name.toLowerCase() === web.name.toLowerCase());
+      return {
+        rows: here.slice(0, 5).map(p => this.#row(p)),
+        looking: false,
+        web: web.name,
+        into: short(await this.usual()),
+      };
+    }
     const q = pasted(typed);
     if (q !== this.#asked.q) this.#asked = { q, at: Date.now() };
     const along = isPath(q) ? await this.#along(q) : null,
@@ -305,6 +318,49 @@ export class Finder {
     );
     this.#places = null;
     return { path: short(at) };
+  }
+  /** Where a new project goes, unless the user says so. */
+  async usual() {
+    await this.ready;
+    const said = this.settings?.now.newIn;
+    return said && existsSync(full(said)) ? full(said) : usualPlace(this.#list());
+  }
+  /** The same, to look at before something is made there. It may not be there yet: then from home. */
+  async toBegin() {
+    const dir = await this.usual();
+    return { ...(await this.browse(existsSync(dir) ? dir : HOME)), into: short(dir) };
+  }
+  /**
+   * Makes the folder of a new project, with its history. `as` is a name from somebody who cannot be asked again: it is made
+   * to fit, without spaces, and a number goes behind it when there is one like it.
+   */
+  async project({ name = '', at = '', as = '' }) {
+    const dir = at ? full(pasted(at)) : await this.usual();
+    if (!at) await mkdir(dir, { recursive: true }).catch(() => refuse(`Huddl may not make a folder in ${short(dir)}.`));
+    const made = await this.make(
+      dir,
+      as
+        ? freeName(
+            dir,
+            folderName(as)
+              .toLowerCase()
+              .replace(/[\s_]+/g, '-') || 'new-project',
+          )
+        : name,
+    );
+    await withHistory(full(made.path));
+    return made;
+  }
+  /** A project from GitHub or another place like it, next to the others. */
+  async bring(raw, at = '') {
+    const it = onTheWeb(raw);
+    if (!it) refuse('That is not the address of a project.');
+    const dir = at ? full(pasted(at)) : await this.usual();
+    await mkdir(dir, { recursive: true }).catch(() => refuse(`Huddl may not make a folder in ${short(dir)}.`));
+    const to = path.join(dir, freeName(dir, it.name));
+    await bring(it.url, to).catch(e => refuse(e.message));
+    this.#places = null;
+    return { path: short(to) };
   }
 }
 /** The folders in a folder by name, without the hidden ones. A link counts when it leads to a folder. */

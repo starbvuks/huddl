@@ -3,6 +3,7 @@ import { ui, mark as logo } from './icons.js';
 import { clean, option } from './options.js';
 import { spelled } from './accounts.js';
 import { plain, speaks } from './heard.js';
+import { spot } from './spot.js';
 import { paint, tone } from './tones.js';
 export { ui, logo };
 export const S = {
@@ -412,27 +413,19 @@ export function show(at, content, { up = false, cls = '', end = false, mid = fal
 }
 export function placePop(up, end) {
   if (!pop) return;
-  const a = anchor.getBoundingClientRect(),
-    w = pop.offsetWidth,
-    h = pop.offsetHeight,
-    x = Math.min(Math.max(8, end || a.left + w > innerWidth - 8 ? a.right - w : a.left), innerWidth - w - 8);
-  const above = up || a.bottom + h + 12 > innerHeight,
-    y = Math.min(Math.max(8, above ? a.top - h - 6 : a.bottom + 6), Math.max(8, innerHeight - h - 8));
-  // Also when what it hung on is gone: never in the corner, where the buttons of the window are.
-  if (pop.classList.contains('mid') || !anchor.isConnected || !(a.width || a.height)) {
-    const m = $('feed')?.getBoundingClientRect(),
-      [left, width] = m?.width ? [m.left, m.width] : [0, innerWidth];
-    return void Object.assign(pop.style, {
-      left: `${Math.max(8, Math.min(left + (width - w) / 2, innerWidth - w - 8))}px`,
-      top: `${Math.max(48, Math.min(innerHeight * 0.13, innerHeight - h - 8))}px`,
-      transformOrigin: '50% 0',
-    });
-  }
-  Object.assign(pop.style, {
-    left: `${x}px`,
-    top: `${y}px`,
-    transformOrigin: `${a.left - x + a.width / 2}px ${above ? '100%' : '0'}`,
+  const at = spot({
+    a: anchor.getBoundingClientRect(),
+    gone: !anchor.getClientRects().length, // taken off the page, or hidden
+    mid: pop.classList.contains('mid'),
+    up,
+    end,
+    w: pop.offsetWidth,
+    h: pop.offsetHeight,
+    W: innerWidth,
+    H: innerHeight,
+    feed: $('feed')?.getBoundingClientRect(),
   });
+  Object.assign(pop.style, { left: `${at.left}px`, top: `${at.top}px`, transformOrigin: at.from });
 }
 // items: '-' | { head } | { label, sub, icon, on, toggle, bad, key, run }
 export function menu(at, items, o = {}) {

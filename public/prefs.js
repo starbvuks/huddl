@@ -142,6 +142,7 @@ export const CONTROL = {
   pick: o => select(o, words(String((of(o).find(([v]) => v === get(o.k)) ?? of(o)[0])[1]))),
   mono: o => select(o, esc(get(o.k) || 'System')),
   pause: o => select(o, esc(pauseText(get(o.k)))),
+  folder: o => select(o, esc(get(o.k) || 'Beside your other projects')),
   step: o =>
     `<span class="stepper" role="group" aria-label="${esc(o.name)}"><button data-step="${o.k}" data-by="-1" aria-label="Smaller" ${+get(o.k) <= o.min ? 'disabled' : ''}>${ui.minus}</button><output>${get(o.k)}</output><button data-step="${o.k}" data-by="1" aria-label="Larger" ${+get(o.k) >= o.max ? 'disabled' : ''}>${ui.plus}</button></span>`,
   time: o =>
@@ -208,11 +209,13 @@ const undo = o =>
             ? 'how it came'
             : o.kind === 'tabs'
               ? 'how they came'
-              : o.kind === 'mono'
-                ? 'System'
-                : String(of(o)?.find(([v]) => v === o.def)?.[1] ?? 'normal').replace(/\{([^}]+)\}/g, (_, k) =>
-                    keysShown(k, PC),
-                  );
+              : o.kind === 'folder'
+                ? 'beside your other projects'
+                : o.kind === 'mono'
+                  ? 'System'
+                  : String(of(o)?.find(([v]) => v === o.def)?.[1] ?? 'normal').replace(/\{([^}]+)\}/g, (_, k) =>
+                      keysShown(k, PC),
+                    );
 const BIG = {
   theme: o => {
     const t = themeOf(look('art')),
@@ -714,6 +717,10 @@ box.addEventListener('click', e => {
     });
   }
   if (d.tint) return set('accent', d.tint);
+  if (d.pick && option(d.pick).kind === 'folder')
+    return void import('./pickfolder.js').then(p =>
+      p.pickFolder(b, { only: true, now: get(d.pick), choose: v => set(d.pick, v) }),
+    );
   if (d.pick) return choose(b, option(d.pick));
   if (d.reset) return reset([option(d.reset)]);
   if (d.resetPage) return reset(OPTIONS.filter(o => o.page === d.resetPage && isSet(o) && here(o)));
