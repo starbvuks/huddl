@@ -1,0 +1,4 @@
+/* only for the window on the site: the three lights of a Mac window, and nothing moves while it is held */
+.app .lights { height: 52px; background: radial-gradient(circle at 14px 50%, #ff5f57 5.6px, transparent 6.1px), radial-gradient(circle at 34px 50%, #febc2e 5.6px, transparent 6.1px), radial-gradient(circle at 54px 50%, #28c840 5.6px, transparent 6.1px); }
+::-webkit-scrollbar { display: none; } * { scrollbar-width: none; }
+.held *, .held *::before, .held *::after { animation-play-state: paused !important; }

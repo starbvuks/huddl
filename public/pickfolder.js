@@ -231,6 +231,8 @@ export const atHand = f => {
   pick = f;
   near($('text').value);
 };
+// Where it lies, without its own name, which stands in front.
+const shorter = p => p.replace(/^\/(?:Users|home)\/[^/]+/, '~').replace(/[\\/][^\\/]+[\\/]?$/, '');
 const empty = () =>
   S.cur &&
   !S.cur.folder &&
@@ -257,7 +259,7 @@ export async function near(text = '') {
     l
       .map(
         r =>
-          `<button class="chip${hit.length ? ' meant' : ''}" data-near="${esc(r.path)}" data-tip="${esc([r.path, r.about].filter(Boolean).join('\n'))}">${hit.length ? `Work in ${esc(r.name)}` : esc(r.name)}</button>`,
+          `<button class="bRow${hit.length ? ' meant' : ''}" data-near="${esc(r.path)}" data-tip="${esc([r.path, r.about].filter(Boolean).join('\n'))}">${ui.folder}<b class="cut">${hit.length ? `Work in ${esc(r.name)}` : esc(r.name)}</b><small class="cut">${esc(shorter(r.path))}</small></button>`,
       )
       .join(''),
   );

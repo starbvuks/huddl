@@ -7,3 +7,6 @@ site/shots/raw/
 
 # What the tests leave behind when they are cut off.
 test/.tmp-*
+
+# The app as it runs on the site, made by site/tools/live.mjs.
+site/app/

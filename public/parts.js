@@ -16,7 +16,7 @@ const cut = (s, n) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, '')}â€
 export function requestOf(j, { messages, jobs, here }, seen = []) {
   if (j.added) return null;
   const mine = !j.room || j.room === here,
-    asks = messages.filter(m => m.from === 'user' && !m.reply?.values);
+    asks = asksOf(messages);
   const gone = j.room && !mine && asks.findLast(m => m.room === j.room);
   if (gone) return gone.n;
   if (mine && j.n) return j.n;
@@ -26,7 +26,8 @@ export function requestOf(j, { messages, jobs, here }, seen = []) {
   return asks.findLast(m => at(m.at) <= at(j.made))?.n ?? null;
 }
 // All requests that became work, in order: the number of the message, and its jobs. Inside a room only what is made there counts.
-export const asksOf = messages => messages.filter(m => m.from === 'user' && !m.reply?.values); // looked through once for all jobs, not once for each
+// What they brought in from elsewhere is no request by itself (m.brought, src/brought.mjs).
+export const asksOf = messages => messages.filter(m => m.from === 'user' && !m.reply?.values && !m.brought); // looked through once for all jobs, not once for each
 export function requests({ messages, jobs, here, inside }) {
   const out = new Map();
   messages = asksOf(messages);
@@ -215,6 +216,7 @@ export function rowOf(j, c) {
   return {
     ...base,
     did: c.did?.(j) ?? '',
+    voice: j.voice?.at(-1)?.text ?? '',
     kind: v?.held ? 'you' : 'doing',
     busy: !!v?.busy,
     says: `${now(v, c.stopped)}${j.rounds ? ', second round' : ''}`,

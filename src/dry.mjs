@@ -3,7 +3,7 @@ const MIN = 60_000,
   HOUR = 60 * MIN,
   DAY = 24 * HOUR;
 const OUT =
-    /\b(?:usage|session|daily|weekly|monthly|hours?|opus|sonnet|haiku|fable) limits?\b|hit your (?:[\w-]+ ){0,2}limit|out of (?:usage|credits|extra usage)|insufficient[_ ](?:quota|balance|credits?|funds)|exceeded your (?:[\w-]+ ){0,3}quota|quota (?:is |was |has been )?(?:exceeded|exhausted|used up)|billing cycle|(?:credit )?balance is too low/i,
+    /\b(?:usage|session|daily|weekly|monthly|hours?|opus|sonnet|haiku|fable) limits?\b|hit your (?:[\w-]+ ){0,2}limit|out of (?:usage|credits|extra usage)|insufficient[_ ](?:quota|balance|credits?|funds)|exceeded your (?:[\w-]+ ){0,3}quota|quota (?:is |was |has been )?(?:exceeded|exhausted|used up)|billing cycle|(?:credit )?balance is too low|switch to an? [\w .-]{2,40} model to (?:keep going|continue)/i,
   // Those are over in a moment, or are about something else.
   NOT = /not your usage limit|temporarily limit|context|max(?:imum)? (?:turns|tokens)/i;
 export const ranOut = said => OUT.test(said) && !NOT.test(said);

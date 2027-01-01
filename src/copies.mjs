@@ -21,6 +21,17 @@ const git = (dir, ...args) => gitIn({}, dir, ...args),
         (e, out, err) => (e ? no(new Error((err || out || e.message).trim().slice(0, 600))) : ok(out.trim())),
       ),
     );
+// Somebody else looking at the same folder holds it for a moment. That passes.
+const patient = async (what, tries = 8) => {
+  for (let i = 1; ; i++)
+    try {
+      return await what();
+    } catch (e) {
+      if (i >= tries || !/index\.lock|could not (?:write|reset|lock)|unable to (?:write|lock)/i.test(e.message))
+        throw e;
+      await new Promise(ok => setTimeout(ok, 250 * i));
+    }
+};
 // Notes that several people add to at the end: both keep what they wrote. What the project itself says about a file goes first.
 const notes = async () => {
   const f = path.join(tmpdir(), 'huddl-notes.attributes');
@@ -502,6 +513,60 @@ export class Copies {
     }
     return true;
   }
+  // Changes nobody committed stay where they are while the work comes in. Only when both touch the same file does Git have to put them aside for a moment.
+  async admit(root, branch) {
+    const how = await notes(),
+      go = (...more) =>
+        patient(async () => {
+          await this.mend(root);
+          const before = await this.shelf(root);
+          try {
+            await git(root, '-c', how, 'merge', '--no-edit', ...more, branch);
+          } catch (e) {
+            await git(root, 'merge', '--abort').catch(() => {});
+            throw e;
+          } finally {
+            await this.mend(root, 0).catch(() => {});
+            const now = await this.shelf(root);
+            if (now && now !== before && (await this.back(root, now).catch(() => false)))
+              await git(root, 'stash', 'drop', '-q').catch(() => {});
+          }
+        });
+    try {
+      await go();
+    } catch (e) {
+      if (!(await this.dirt(root)).length) throw e;
+      await go('--autostash');
+    }
+  }
+  shelf(root) {
+    return git(root, 'rev-parse', '-q', '--verify', 'refs/stash').catch(() => '');
+  }
+  // Puts changes back that Git had put aside. True when they are in the folder, exactly so.
+  async back(root, id) {
+    const files = (await git(root, 'diff', '--name-only', '-z', `${id}^1`, id)).split('\0').filter(Boolean),
+      as = at =>
+        git(root, 'diff', '--quiet', at, '--', ...files).then(
+          () => true,
+          () => false,
+        );
+    if (!files.length || (await as(id))) return true;
+    if (!(await as('HEAD')) || (await this.fits(root, id, 'HEAD')).length) return false;
+    await git(root, 'stash', 'apply', '-q', id);
+    return true;
+  }
+  // A merge that was cut off leaves a note behind, and Git refuses every merge after it for as long as the note is there. What it points to is put back, or kept in the stash, before the note goes.
+  async mend(root, age = 5000) {
+    const at = f => git(root, 'rev-parse', '--path-format=absolute', '--git-path', f),
+      note = await at('MERGE_AUTOSTASH'),
+      s = await stat(note).catch(() => null);
+    if (!s || existsSync(await at('MERGE_HEAD')) || Date.now() - s.mtimeMs < age) return false;
+    const id = (await readFile(note, 'utf8')).trim();
+    if (id && !(await this.back(root, id).catch(() => false)))
+      await git(root, 'stash', 'store', '-m', 'Kept by Huddl from a merge that was cut off', id);
+    await rm(note, { force: true });
+    return true;
+  }
   // Brings the work in. If it does not fit, nothing changes and the reason comes back.
   async merge(c) {
     const { ahead } = await this.state(c),
@@ -520,7 +585,7 @@ export class Copies {
     if (loose.length || stray.length) {
       const off = [
         ...stray,
-        ...(loose.length ? await this.fits(c.root, await git(c.root, 'stash', 'create'), c.branch) : []),
+        ...(loose.length ? await this.fits(c.root, await patient(() => git(c.root, 'stash', 'create')), c.branch) : []),
       ];
       if (off.length) {
         if (!(await this.knows(c, off)))
@@ -529,17 +594,16 @@ export class Copies {
             say: `In ${c.root} there are changes nobody committed, at the same places as yours: ${off.join(', ')}. They were left alone. The way in, without asking anybody: in your copy run git merge ${(await this.aside(c.root, off)).slice(0, 12)} (that is exactly those changes), make both work together, commit, and call it done again.`,
           };
         for (const f of off) kept.push([f, await readFile(path.join(c.root, f))]);
-        for (const f of stray) await rm(path.join(c.root, f));
-        const held = off.filter(f => !stray.includes(f));
-        if (held.length) await git(c.root, 'checkout', 'HEAD', '--', ...held);
       }
     }
     const base = ahead ? await git(c.root, 'rev-parse', '--short', 'HEAD') : ''; // what the project was until then
     if (ahead)
       try {
-        await git(c.root, '-c', await notes(), 'merge', '--no-edit', '--autostash', c.branch);
+        for (const f of stray) await rm(path.join(c.root, f), { force: true });
+        const held = kept.map(([f]) => f).filter(f => !stray.includes(f));
+        if (held.length) await patient(() => git(c.root, 'checkout', 'HEAD', '--', ...held));
+        await this.admit(c.root, c.branch);
       } catch (e) {
-        await git(c.root, 'merge', '--abort').catch(() => {});
         for (const [f, was] of kept) await writeFile(path.join(c.root, f), was);
         return { ok: false, say: e.message };
       }

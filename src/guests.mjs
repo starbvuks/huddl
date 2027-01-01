@@ -74,7 +74,7 @@ export const detail = (d, g) => ({
   guest: pick(g, ['name', 'me']),
   sheets: (d.sheets ?? []).filter(s => !s.gone && !s.auto).map(sheet),
   skipped: d.skipped ?? [],
-  messages: d.messages.map(message),
+  messages: d.messages.filter(m => !m.brought).map(message), // what the user did elsewhere stays with them
   board: d.board,
   reactions: d.reactions,
   digest: d.digest,
@@ -284,6 +284,7 @@ export class Guests {
   // What happens in the thread, as far as the guest may see it.
   pass(type, data) {
     if (!this.clients.size || !EVENT[type] || !this.all[data.thread] || data.sheet?.auto) return; // what filled in by itself comes off this Mac and stays with the user
+    if (data.message?.brought) return;
     if (type === 'seat') {
       this.soon ??= new Map();
       this.soon.set(`${data.thread} ${data.id}`, data);

@@ -1,5 +1,6 @@
 // The `work` tool: what a model can do with the list of jobs. One function for each action; each gives back what the
 // model reads, and an error is read by it too, so both say what to do next. The list itself is in work.mjs.
+import { spoke } from './brought.mjs';
 import { alike } from '../public/asks.js';
 import { full } from './platform.mjs';
 import { soul } from './soul.mjs';
@@ -61,6 +62,11 @@ async function tell(work, { t, me, seat, a }) {
 }
 
 /* ---------- jobs come onto the list ---------- */
+// A job that is nothing but trying out what is another job: that belongs to it, and Huddl tries it as well.
+const ONLY_TRIES =
+    /^(?:#\S+\s+)?(?:re-?)?(?:test|check|verify|prove|review|audit|rehearse|validate|double.?check|confirm|inspect)\b/i,
+  LONG = 8, // jobs, from which on it is a project where such things pile up
+  WANTS_TRYING = /\b(?:test|check|verif|prove|proof|review|audit|rehears|validat|qa)\w*/i;
 async function add(work, { t, by, me, a }) {
   const titles = (Array.isArray(a.titles) && a.titles.length ? a.titles : [a.title])
       .map(x => clean(x, 160))
@@ -68,6 +74,15 @@ async function add(work, { t, by, me, a }) {
       .slice(0, MOST_AT_ONCE),
     out = [];
   if (!titles.length) throw new Error('Say what has to be done, in title.');
+  const lately = t.messages.filter(m => m.from === 'user').slice(-6);
+  if (
+    work.jobs(t).length >= LONG &&
+    titles.every(x => ONLY_TRIES.test(x)) &&
+    !lately.some(m => WANTS_TRYING.test(m.text ?? ''))
+  )
+    throw new Error(
+      'This only tries what is part of another job. Whoever makes something tries it before it is done, and Huddl tries it once more when it comes in, so it needs no job of its own. If you saw something that does not work, put that on the list: what the user can not do now, and where. Otherwise take what the user asked for and nobody has made yet.',
+    );
   const top = work.rooms.top(t);
   if (a.folder && !top.meta.folder && work.settle && !top.meta.guest)
     out.push(await work.settle(top, String(a.folder), titles[0]));
@@ -160,7 +175,7 @@ async function splitUp(work, t, by, top) {
   if (!t.lead && !t.meta.side)
     t.lead = {
       id: by,
-      n: t.messages.findLast(m => m.from === 'user')?.n ?? 0,
+      n: t.messages.findLast(spoke)?.n ?? 0,
       at: new Date(Date.now() - 1000).toISOString(),
     };
   if (t.lead && !t.lead.base && work.copies?.head && top.meta.folder)
@@ -223,23 +238,37 @@ function note(work, { t, by, me, a }) {
   return `Noted. Go on.${news}${work.now(t, me)}`;
 }
 
-// What the parts of one thing agree on: names, formats, who offers what.
+// What the parts of one thing agree on: names, formats, who offers what. Never cut: what is missing at the end is guessed by everybody.
+const AGREED = 16_000;
 function share(work, { t, me, seat, a }) {
-  const text = whole(a.shared, 6000),
-    all = work.live(t).filter(j => j.from === me || j.by === me);
+  const text = whole(a.shared, 40_000),
+    laid = work.live(t).find(j => j.role === 'ground' && j.by === me && j.state === 'doing'),
+    all = work
+      .live(t)
+      .filter(j => j.from === me || j.by === me || (laid && j.role && j.n === laid.n && j.room === laid.room));
   if (!text) throw new Error('Write the whole agreement as it is now, in shared.');
+  if (text.length > AGREED)
+    throw new Error(
+      `Nobody has it yet: it is ${text.length} characters long and everybody reads all of it. Say the same in at most ${AGREED}.`,
+    );
   if (!all.length) throw new Error('There are no parts to share it with.');
   const before = all[0].shared,
     parts = work.live(t).filter(j => all.includes(j) || (before && j.shared === before));
   for (const j of parts) {
     const theirs = j.by && j.by !== me;
     work.save(t, { ...j, shared: text, ...(theirs ? {} : { told: text }) });
-    if (theirs && j.state === 'doing')
+    if (theirs && j.state === 'doing' && before !== text)
       work.rooms.tell(
         t,
         j.by,
         `${seat.name} changed what all parts agree on. It is now:\n${text}\nHold your part "${j.title}" against it.`,
       );
+  }
+  // With names and shapes on paper nobody has to stand and wait for the code of it.
+  if (laid && !laid.agreed) {
+    work.save(t, { ...work.jobs(t).find(x => x.id === laid.id), agreed: true });
+    work.deal(t);
+    return 'Everyone has it, and begins with their part at this moment. Now lay it in code, exactly as you wrote it: the look and what they share first. Huddl puts it into their copies the moment you call it done.';
   }
   return `Everyone on these parts has it now: ${parts.map(j => `"${j.title}"`).join(', ')}.`;
 }
@@ -253,6 +282,12 @@ async function done(work, asked) {
   if (j.by !== me) throw new Error(`${work.name(t, j.by)} has that one.`);
   if (result.length < 12) throw new Error('Say what came of it and where to see it, in result.');
   if (j.look === 'near') return triedBeside(work, asked, j, result);
+  // Everybody stands on the ground, so nothing holds it up: what is still to be thought of comes with what the same person makes next.
+  const next = j.tips && j.role === 'ground' && work.live(t).find(x => x.role && x.for === me && x.after?.length);
+  if (next) {
+    work.save(t, { ...next, tips: [next.tips, j.tips].filter(Boolean).join('\n') });
+    j = work.save(t, { ...j, tips: null });
+  }
   if (j.tips) {
     work.save(t, { ...j, tips: null });
     throw new Error(
@@ -270,6 +305,14 @@ async function done(work, asked) {
       `Almost. The user said this ${j.said.length} times:\n${work.quotes(j)}\nOpen it now the way they would, look at it in a picture next to how it was, and go through what they said sentence by sentence: would they say it again? If so, it is not done, go on with exactly that. If not, call it done again, say in result what is different now for each of them, and show it: a picture of before and after in your message.`,
     );
   }
+  const under = work.unlaid(t, j);
+  if (under) {
+    work.save(t, { ...j, rests: under.id });
+    work.deal(t);
+    throw new Error(
+      'Almost: the ground everybody builds on is still being laid, and your part has to be tried on it. Commit what you have in your copy and end your turn with PASS. You hear it the moment it is there.',
+    );
+  }
   if (j.copy) j = await fitsWithTheRest(work, t, j);
   if (j.shared && j.told !== j.shared) {
     work.save(t, { ...j, told: j.shared });
@@ -283,6 +326,8 @@ async function done(work, asked) {
     const said = await work.enter(t, by, j, result, heads, whole(a.proof, 2000));
     if (said) return said;
     j = work.jobs(t).find(x => x.id === j.id) ?? j;
+    // Nothing in their copy that is not in the project yet: it was committed there directly, or trying it found nothing to change. Everybody else builds on it, so it never waits for somebody free to sign it off.
+    if (j.role) return work.arrive(t, by, { ...j, result, heads }, '');
   }
   if (j.bet && j.copy) return work.further.offer(t, j, result);
   if (j.part) return work.land(t, by, j, result, heads);

@@ -1,7 +1,10 @@
 // What a Windows PC needs, checked here with made-up folders.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { locate, expand, toPC } from '../src/platform.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { beside, expand, locate, nearby, nvm, toPC } from '../src/platform.mjs';
 import { Setup, script } from '../src/setup.mjs';
 import { risks } from '../src/risks.mjs';
 import { askedFor } from '../src/recall.mjs';
@@ -173,4 +176,51 @@ test('an engine that was just installed is used only once it really starts', asy
   s.runs = async () => ++tries > 1;
   await s.need('x');
   assert.equal(tries, 2);
+});
+
+test('an agent is found wherever its installer or a tool manager put it, also by its whole path', () => {
+  const user = 'C:\\Users\\Sam Lee',
+    local = `${user}\\AppData\\Local`;
+  for (const [cmd, at] of [
+    ['agy', `${local}\\agy\\bin\\agy.exe`],
+    ['devin', `${local}\\devin\\cli\\bin\\devin.exe`],
+    ['droid', `${user}\\bin\\droid.exe`],
+    ['grok', `${user}\\.grok\\bin\\grok.exe`],
+    ['goose', `${user}\\.local\\bin\\goose.exe`],
+    ['goose', `${user}\\scoop\\shims\\goose.exe`],
+    ['copilot', `${local}\\Microsoft\\WinGet\\Links\\copilot.exe`],
+    ['vibe', `${local}\\mise\\shims\\vibe.exe`],
+    ['D:\\My Agents\\mine.exe', 'D:\\My Agents\\mine.exe'],
+  ])
+    assert.equal(locate(cmd, pc({ [at]: '' }))?.file, at, cmd);
+  assert.ok(!locate('D:\\My Agents\\gone.exe', pc({})));
+});
+
+test('on a Mac or Linux the folders of tool managers are looked in too, after everything on the path', t => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'home '));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  assert.equal(nvm(home), '');
+  for (const v of ['v9.1.0', 'v22.3.0', 'v24.1.0', 'junk'])
+    mkdirSync(path.join(home, '.nvm/versions/node', v), { recursive: true });
+  assert.equal(nvm(home), path.join(home, '.nvm/versions/node/v24.1.0/bin'), 'the newest, by number');
+  mkdirSync(path.join(home, '.nvm/alias'));
+  writeFileSync(path.join(home, '.nvm/alias/default'), '22\n');
+  assert.equal(nvm(home), path.join(home, '.nvm/versions/node/v22.3.0/bin'));
+  writeFileSync(path.join(home, '.nvm/alias/default'), 'lts/*\n');
+  assert.equal(nvm(home), path.join(home, '.nvm/versions/node/v24.1.0/bin'));
+  mkdirSync(path.join(home, '.volta/bin'), { recursive: true });
+  const more = beside(['/usr/bin'], home);
+  assert.ok(more.includes(`${home}/.volta/bin`));
+  assert.ok(!more.includes(`${home}/.asdf/shims`), 'what is not there is left out');
+  assert.ok(!beside([`${home}/.volta/bin`], home).includes(`${home}/.volta/bin`));
+});
+
+test("behind a proxy the room's own address is reached directly", () => {
+  assert.deepEqual(nearby({}), {});
+  assert.equal(nearby({ https_proxy: 'http://p:1' }).NO_PROXY, 'localhost,127.0.0.1,::1');
+  assert.equal(
+    nearby({ HTTP_PROXY: 'x', NO_PROXY: 'corp.example, localhost' }).no_proxy,
+    'corp.example,localhost,127.0.0.1,::1',
+  );
+  assert.deepEqual(nearby({ ALL_PROXY: 'x', no_proxy: '*' }), {});
 });

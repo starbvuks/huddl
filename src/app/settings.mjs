@@ -30,10 +30,11 @@ const FRESH = {
 const BUILT_IN = ['claude', 'codex', 'cursor', 'kimi', 'opencode'];
 
 export class Settings {
-  /** @param {{ store: any, keys: any, emit: (type: string, data: any) => void }} parts */
-  constructor({ store, keys, emit }) {
+  /** @param {{ store: any, keys: any, agents?: any, emit: (type: string, data: any) => void }} parts */
+  constructor({ store, keys, agents, emit }) {
     this.store = store;
     this.keys = keys;
+    this.agents = agents;
     this.emit = emit;
     this.now = FRESH;
   }
@@ -52,7 +53,7 @@ export class Settings {
       s &&
       ['id', 'name', 'provider', 'model'].every(k => typeof s[k] === 'string' && s[k] && s[k].length < 120) &&
       /^[\w-]+$/.test(s.id) &&
-      (BUILT_IN.includes(s.provider) || this.keys.has(s.provider)) &&
+      (BUILT_IN.includes(s.provider) || this.keys.has(s.provider) || !!this.agents?.has(s.provider)) &&
       !s.model.startsWith('-') &&
       !/[@\n]/.test(s.name)
     );
@@ -94,7 +95,7 @@ export class Settings {
       'memory',
     ])
       if (typeof b[k] === 'boolean') p[k] = b[k];
-    if (typeof b.builder === 'string' && b.builder.length < 80) p.builder = b.builder;
+    for (const k of ['builder', 'designer']) if (typeof b[k] === 'string' && b[k].length < 80) p[k] = b[k];
     if (Number.isInteger(b.voices) && b.voices >= 0 && b.voices <= 3) p.voices = b.voices;
     if (ACCESS.includes(b.access)) p.access = b.access;
     if (MODES[b.mode]) p.mode = b.mode;

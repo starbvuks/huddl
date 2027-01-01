@@ -317,6 +317,8 @@ export const byNumber = n => {
     m = l?.[n - 1];
   return m?.n === n ? m : l?.find(m => m.n === n);
 };
+/** Whether a conversation from outside can come in here: into a thread of the user's own, not a room or a private chat in it. */
+export const brings = () => !!S.cur && !S.guest && !S.cur.guest && !S.cur.room && !S.cur.side && !S.cur.dm;
 export const busyState = v => ['thinking', 'reading', 'writing'].includes(v?.state),
   busy = () => S.cur?.live.some(busyState);
 export { plain };
@@ -391,14 +393,17 @@ export function shut() {
   anchor?.removeAttribute('aria-expanded');
   anchor = null;
 }
-export function show(at, content, { up = false, cls = '', end = false } = {}) {
+/** `mid`: a window of its own in the middle of the chat, instead of one that hangs on what was pressed. */
+export function show(at, content, { up = false, cls = '', end = false, mid = false } = {}) {
+  // What was pressed may have been drawn anew since: then it is the one that stands there now.
+  if (!at.isConnected) at = (at.dataset?.do && document.querySelector(`[data-do="${at.dataset.do}"]`)) || at;
   const again = anchor === at;
   shut();
   hideTip();
   if (again) return null;
   anchor = at;
   at.setAttribute('aria-expanded', 'true');
-  pop = node(`<div id="pop" class="${cls}"></div>`);
+  pop = node(`<div id="pop" class="${cls}${mid ? ' mid' : ''}"></div>`);
   if (typeof content === 'string') pop.innerHTML = content;
   else pop.append(content);
   document.body.append(pop);
@@ -413,6 +418,16 @@ export function placePop(up, end) {
     x = Math.min(Math.max(8, end || a.left + w > innerWidth - 8 ? a.right - w : a.left), innerWidth - w - 8);
   const above = up || a.bottom + h + 12 > innerHeight,
     y = Math.min(Math.max(8, above ? a.top - h - 6 : a.bottom + 6), Math.max(8, innerHeight - h - 8));
+  // Also when what it hung on is gone: never in the corner, where the buttons of the window are.
+  if (pop.classList.contains('mid') || !anchor.isConnected || !(a.width || a.height)) {
+    const m = $('feed')?.getBoundingClientRect(),
+      [left, width] = m?.width ? [m.left, m.width] : [0, innerWidth];
+    return void Object.assign(pop.style, {
+      left: `${Math.max(8, Math.min(left + (width - w) / 2, innerWidth - w - 8))}px`,
+      top: `${Math.max(48, Math.min(innerHeight * 0.13, innerHeight - h - 8))}px`,
+      transformOrigin: '50% 0',
+    });
+  }
   Object.assign(pop.style, {
     left: `${x}px`,
     top: `${y}px`,

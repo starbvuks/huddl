@@ -47,6 +47,7 @@ export function openThread(app, id, events, defaults) {
     elsewhere: r => elsewhere(app, r),
     rested: r => (r.meta.room?.work ? crews.rested(r) : rooms.rested(r)),
     skills: text => app.skills.called(text),
+    tools: { apps: who => app.links.says(who), skills: (who, full) => app.skills.brief(who, full) },
     canvas: x => canvas.brief(x),
     place: (r, text) => app.places.branchFor(r, text),
     intake: app.intake,
@@ -60,6 +61,7 @@ export function openThread(app, id, events, defaults) {
     bring: (r, about, o) => (notes.open(r) ? notes.text(r, notes.recall(r, about, o)) : ''),
     present: () => Math.max(...rooms.family(t).map(r => r.touched)),
     held: () => !!t.meta.room && !!rooms.top(t).meta.stopped,
+    bringin: app.bringin,
     find: (text, r) => find(app, text, r),
     load: f => files.load(f.at ?? id, f),
     prefs: () => ({ ...app.settings.now, visual: app.settings.now.visuals ? app.visualGuide : '' }),
@@ -140,7 +142,9 @@ export function createThread(app, extra = {}) {
   const now = app.settings.now,
     id = crypto.randomUUID(),
     seats = extra.seats ?? atHand(app),
-    lead = !extra.seats && seats.find(s => s.id === set(now, 'builder'));
+    seat = k => !extra.seats && seats.find(s => s.id === set(now, k)),
+    lead = seat('builder'),
+    artist = seat('designer');
   const t = openThread(app, id, [], {
     seats: structuredClone(seats),
     mode: now.mode,
@@ -154,6 +158,7 @@ export function createThread(app, extra = {}) {
     voices: now.voices ?? 0,
     ...Object.fromEntries(['split', 'pair', 'further', 'full'].filter(k => !set(now, k)).map(k => [k, false])),
     ...(lead ? { builder: `${id.slice(0, 8)}-${lead.id}` } : {}),
+    ...(artist ? { designer: `${id.slice(0, 8)}-${artist.id}` } : {}),
     v: 2,
     ...extra,
   });
@@ -270,7 +275,8 @@ export function asMarkdown(t) {
   const said = t.messages.map(m => {
     const who = m.from === 'user' ? (m.who ?? 'You') : t.name(m.from),
       attached = m.files?.length ? `(attached: ${m.files.map(f => f.name).join(', ')})\n\n` : '';
-    return `**${who}** #${m.n}\n\n${attached}${m.text}`;
+    const old = m.brought?.asks.map(a => `> ${a.text.replaceAll('\n', '\n> ')}`).join('\n\n');
+    return `**${who}** #${m.n}\n\n${attached}${m.text}${old ? `\n\n${old}` : ''}`;
   });
   const board = t.board.map(i => `- ${i.kind === 'idea' ? 'Idea' : 'Question'}: ${i.text}`);
   return `# ${t.meta.title}\n\n${said.join('\n\n')}\n${board.length ? `\n## Board\n\n${board.join('\n')}\n` : ''}`;

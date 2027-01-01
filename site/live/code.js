@@ -1,0 +1,39 @@
+// The code of the invented app, who writes which file, and the backend of the code view.
+(() => {
+  const F = window.FILM, DIR = '/lowsun', J = l => l.join('\n') + '\n';
+  const CODE = window.FILMCODE = {
+    'src/sun/hour.ts': { by: 'codex', job: 'Golden hour from the sun’s height', keep: 9, text: J([
+      "import { declination } from './declination';", "import { solarNoon } from './noon';", '', 'const RAD = Math.PI / 180;', '', '/** The light turns gold when the sun drops under this. */', 'const GOLD = 6;', '/** Sunset. The air bends the light by 0.83 degrees. */', 'const SUNSET = -0.833;', '',
+      '// hours after noon at which the sun stands `alt` degrees high', 'const hoursAt = (alt: number, lat: number, day: Date) => {', '  const d = declination(day) * RAD;', '  const p = lat * RAD;', '  const x = Math.sin(alt * RAD) - Math.sin(p) * Math.sin(d);', '  return Math.acos(x / (Math.cos(p) * Math.cos(d))) / RAD / 15;', '};', '',
+      'export const goldenHour = (lat: number, lon: number, day: Date) => {', '  const noon = solarNoon(lon, day);', '  return {', '    start: noon + hoursAt(GOLD, lat, day),', '    end: noon + hoursAt(SUNSET, lat, day),', '  };', '};']) },
+    'src/home/Timer.tsx': { by: 'gemini', job: 'The timer on the home screen', keep: 6, text: J([
+      "import { useNow } from '../clock';", "import { goldenHour } from '../sun/hour';", "import { Arc } from './Arc';", "import { spell } from './copy';", '', 'export function Timer({ place }: { place: Place }) {', '  const now = useNow(1000);', '  const { start, end } = goldenHour(place.lat, place.lon, now);', '  const left = minutes(now < start ? start - now : end - now);', '',
+      '  return (', '    <main className="timer" data-gold={now >= start}>', '      <Arc from={start} to={end} now={now} />', '      <strong>{left}</strong>', '      <span>{spell(now, start, end)}</span>', '      <small>{place.name}</small>', '    </main>', '  );', '}']) },
+    'src/home/Arc.tsx': { by: 'muse', job: 'An arc that warms up', keep: 7, text: J([
+      "import { warmth } from './warmth';", '', 'const R = 148;', '', 'export function Arc({ from, to, now }: Span) {', '  const k = clamp((now - from) / (to - from));', '  const a = Math.PI * (1 - k);', '', '  return (', '    <svg viewBox="-160 -160 320 170" aria-hidden>', '      <path d={half(R)} className="track" />', '      <path', '        d={half(R)}', '        pathLength={1}', '        strokeDasharray={`${k} 1`}', '        stroke={warmth(k)}', '      />', '      <circle cx={R * Math.cos(a)} cy={-R * Math.sin(a)} r={9} />', '    </svg>', '  );', '}']) },
+    'test/polar.test.ts': { by: 'kimi', job: 'Every latitude, pole to pole', keep: 5, text: J([
+      "import { goldenHour } from '../src/sun/hour';", '', "const JUNE = new Date('2026-06-21');", '', "const FAR = {", "  Quito: [-0.18, -78.47],", "  Kathmandu: [27.72, 85.32],", "  Ushuaia: [-54.8, -68.3],", "  Reykjavik: [64.15, -21.94],", "  Tromso: [69.65, 18.96],", '};', '', 'for (const [name, [lat, lon]] of Object.entries(FAR))', '  test(name, () => {', '    const { start, end } = goldenHour(lat, lon, JUNE);', '    expect(start).toBeGreaterThan(12);', '    expect(end).toBeGreaterThan(start);', '  });']) },
+    'ios/Lock.swift': { by: 'glm', job: 'Lock screen widget', keep: 6, text: J([
+      'import WidgetKit', 'import SwiftUI', '', 'struct LockView: View {', '  let entry: Entry', '', '  var body: some View {', '    VStack(alignment: .leading, spacing: 0) {', '      Text(entry.start, style: .timer)', '        .font(.system(size: 34, weight: .medium))', '        .monospacedDigit()', '      Text(entry.isGold ? "of good light left" : "until the light")', '        .font(.caption)', '    }', '    .containerBackground(.clear, for: .widget)', '  }', '}']) },
+    'src/zone.ts': { by: 'qwen', job: 'Time zones, not offsets', keep: 4, text: J([
+      "import zones from '../data/zones.json';", '', '// Nepal is 5 hours and 45 minutes ahead. An offset in whole', '// hours is wrong there, so we carry the name of the zone.', 'export const zoneAt = (lat: number, lon: number) =>', '  zones.find(z => inside(z.shape, lat, lon))?.name ??', '  `Etc/GMT${sign(-Math.round(lon / 15))}`;', '', 'export const local = (at: Date, zone: string) =>', "  new Intl.DateTimeFormat('en-GB', {", "    timeZone: zone,", "    hour: '2-digit',", "    minute: '2-digit',", '  }).format(at);']) } };
+  const TREE = [...Object.keys(CODE), 'src/sun/declination.ts', 'src/sun/noon.ts', 'src/home/copy.ts', 'src/home/Home.tsx', 'src/home/warmth.ts', 'src/home/sky.css', 'src/clock.ts', 'src/main.tsx', 'test/sun.test.ts', 'ios/Timeline.swift', 'data/zones.json', 'data/cities.json', 'index.html', 'package.json', 'README.md', 'vite.config.ts'].sort();
+  const key = p => `${DIR}/${p}`, part = (c, k) => { const l = c.text.split('\n'), head = l.slice(0, c.keep).join('\n') + '\n'; return head + c.text.slice(head.length, head.length + Math.round((c.text.length - head.length) * k)); };
+  const base = c => c.text.split('\n').slice(0, Math.max(2, c.keep - 3)).join('\n') + '\n', now = {}, lines = s => s.split('\n').length - 1; for (const [p, c] of Object.entries(CODE)) now[p] = part(c, .12);
+  const hash = s => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return 'h' + h.toString(16); };
+  const view = p => { const c = CODE[p]; return { k: key(p), path: p, title: 'lowsun', own: false, by: [`s-${c.by}`], at: Date.now(), add: lines(now[p]) - lines(base(c)), del: 0, gone: false, base: base(c), text: now[p] }; };
+  const people = window.FILMPEOPLE = () => [...Object.entries(CODE).map(([p, c]) => ({ id: `s-${c.by}`, doing: 'write', job: c.job, room: '', what: p.split('/').pop(), run: null })), { id: 's-mistral', doing: 'run', job: 'Two small functions', room: '', what: 'npm test sun', run: null }, { id: 's-deepseek', doing: 'think', job: '', room: '', what: '', run: null }];
+  const live = (t, d) => window.__emit(t, d, F.MAIN), said = window.__opened;
+  window.__opened = s => { said?.(s); if (/\/live$/.test(s.u)) s.say('all', { people: people(), files: Object.keys(CODE).map(view) }); };
+  // k: how much of it is written
+  F.typed = (p, k) => { const c = CODE[p], was = now[p], next = part(c, k); if (next === was) return; now[p] = next; let a = 0; while (a < was.length && was[a] === next[a]) a++; live('file', { k: key(p), by: [`s-${c.by}`], at: Date.now(), add: lines(next) - lines(base(c)), del: 0, gone: false, from: a, cut: was.length - a, put: next.slice(a), typing: true }); };
+  // someone saves a change to a file that is open
+  F.saved = (p, text) => { now[p] = text; live('disk', { dir: DIR, paths: [p] }); };
+  F.whys = []; const api = window.__api;
+  window.__api = (p, o, q) => { const [, , a, id, sub, what] = p.split('/'); if (a === 'threads' && sub === 'code') return { repo: true, branch: 'golden-hour', files: Object.keys(CODE).map(p => ({ path: p, add: lines(now[p]), del: 0, state: 'M' })), base: 'main', ahead: 3, behind: 0 };
+    if (a === 'threads' && sub === 'ide') { const f = q.get('p');
+      if (what === 'places') return [{ id: '', dir: DIR, by: '', title: 'lowsun', branch: 'golden-hour' }]; if (what === 'tree') return { stamp: 'x', files: TREE };
+      if (what === 'file') { const text = now[f] ?? '// ' + f + '\n'; if (o.method === 'POST' || o.body) { const b = JSON.parse(o.body); now[f] = b.text; return { hash: hash(b.text) }; } if (q.get('was') === hash(text)) return null; return { path: f, text, crlf: false, hash: hash(text), base: CODE[f] ? base(CODE[f]) : text }; }
+      if (what === 'since') return { files: [], at: null }; if (what === 'checks') return []; if (what === 'was') return { text: '' }; if (what === 'why') return F.whys.find(w => w.p === f && +q.get('line') >= w.from && +q.get('line') <= w.to)?.say ?? {}; }
+    return api(p, o, q); };
+})();

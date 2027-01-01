@@ -319,6 +319,8 @@ const LIKE = {
     moonshotai: 'kimi',
     alibaba: 'qwen',
     'zai-coding-plan': 'zai',
+    antigravity: 'gemini',
+    vibe: 'mistral',
   },
   ANY = logo(
     '<path d="M12 2 3.5 7v10l8.5 5 8.5-5V7L12 2zm0 2.3L17.6 7.6 12 10.9 6.4 7.6 12 4.3zM5.5 9.4l5.500 3.200v6.400l-5.500-3.200V9.400zm7.500 9.600v-6.400l5.500-3.200v6.400L13 19z"></path>',
@@ -342,3 +344,7 @@ export const mark = ({ provider, model = '' }) =>
   logos[MAKER.find(([r]) => r.test(model))?.[1] ?? LIKE[provider] ?? provider] ??
   (provider && !['opencode', 'claude'].includes(provider) ? ANY : logos.opencode);
 export const providerMark = id => logos[LIKE[id] ?? id];
+/** The sign of a provider, or its first letter where there is none. */
+export const signOf = x =>
+  providerMark(x.id) ??
+  `<b class="kletter">${[...(x.name || '?').trim()][0].toUpperCase().replace(/[<>&"]/g, '?')}</b>`;

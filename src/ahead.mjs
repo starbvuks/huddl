@@ -1,6 +1,7 @@
 // Nobody in the room stands around while something the user said is not there yet.
 // A team is slow for one reason above all: the work it could do at the same moment was never written down, so one builds and seven watch. So as soon as people are free, everything the user ever said here is read again next to what was made of it, and each of them gets a piece of what is missing, all at once, before the list runs empty.
 // Every piece rests on words of the user. What they did not say is not made up, and when nothing is missing, nothing is handed out.
+import { shownAt, withOld } from './brought.mjs';
 import { goesOn, nods } from './floor.mjs';
 import { clean } from './text.mjs';
 
@@ -16,12 +17,14 @@ const HOW = `You keep a team of software builders busy with the right things. Th
 How to find them:
 - Go through what the user said from the newest to the oldest. What did they want, how was it to be, what did they complain about? Is there work on the list that is done and answers all of it? Half answered counts as missing: name the half.
 - What they said later counts where it goes against something earlier. What they took back, or what was only talk, a question that was answered, or a remark about how the team works, is no piece.
+- [said earlier]: that was said to one agent in another program, before this room, so no work on the list belongs to it. What came of it stands next to it. Only what plainly did not get done there, and what they have not taken back since, can be missing. In doubt it is done.
 - Nothing they did not say. No checks of what was checked, no clean-ups, no documents about the work, no research for its own sake. When little is missing give few pieces, and when nothing is, give none: {"pieces":[],"left":""}. That is a good answer.
 - Which of the things they asked for comes first is yours to decide, never a question to them.
 - Not what somebody has at this moment, also not under another name, and nothing that has to wait for it.
 How to cut:
 - One piece is one thing somebody can use or see when it is there, with all it needs, ten to thirty minutes for one builder.
 - No two pieces, and no piece and something that is going on, may change the same screen, the same part of the server or the same files. If two would, make them one piece or leave the less important one out.
+- How things look is one person's work, so it is one piece with everything about it that is missing, never one for each screen. What has to do something is its own piece, also when it has a screen.
 - As many pieces as were asked for if that much is really missing, the ones the user waits for most first. Never cut one thing into slices to reach the number.
 title: what is there when it is done, in at most 12 words the user would use themselves. No paths, no code names.
 said: the numbers of all messages it rests on. Never empty.
@@ -69,6 +72,14 @@ export function pieces(out, { numbers, people = [], titles = [], most = 8 }) {
   return { list, left: clean(j.left, 300) };
 }
 
+/** Something one of them thought of by themselves, and not part of anything the user asked for. It is welcome, after that. */
+export const idea = j =>
+  !!j.from &&
+  !['n', 'ahead', 'said', 'words', 'part', 'role', 'beside', 'look', 'fix', 'copy', 'had'].some(
+    k => j[k] && String(j[k]) !== '',
+  ) &&
+  !/^(Mend |Fix what was found in|Read the whole)/.test(j.title);
+
 export class Ahead {
   /** @param {{ work: any, ask: (how: string, text: string, seat: any) => Promise<string>, gapMs?: number, ms?: number }} o */
   constructor({ work, ask, gapMs = GAP_MS, ms = ANSWER_MS }) {
@@ -78,13 +89,20 @@ export class Ahead {
     this.ms = ms;
   }
   said(t) {
-    return t.messages.filter(m => m.from === 'user' && m.text && !nods(m.text) && !goesOn(m.text)).slice(-MESSAGES);
+    return withOld(t.messages)
+      .filter(m => m.from === 'user' && m.text && !nods(m.text) && !goesOn(m.text))
+      .slice(-MESSAGES);
   }
   jobs(t) {
     return this.work.jobs(t).filter(j => !j.look && !j.beside && !j.bet);
   }
+  // Ideas of their own do not count: with those on the list nobody ever looked for what the user still misses.
   open(t) {
-    return this.work.live(t).filter(j => j.state === 'open' && !j.paused && !this.work.waits(t, j).length);
+    return this.work
+      .live(t)
+      .filter(
+        j => j.state === 'open' && !idea(j) && !j.paused && !this.work.waits(t, j).length && !this.work.kept(t, j),
+      );
   }
   /**
    * Looks whether those who are free can be given something. true: that is being found out right now. false: there is nothing to find out.
@@ -133,22 +151,42 @@ export class Ahead {
     if (!got) throw new Error('the answer could not be read');
     // Meanwhile the user said something, stopped it all, or somebody put work on the list: then that goes first.
     if (t.stopped() || this.open(t).length || this.said(t).at(-1)?.n !== said.at(-1).n) return 0;
-    for (const x of got.list) this.put(t, x);
-    if (got.list.length) this.work.deal(t);
-    return got.list.length;
+    const full = this.full(t),
+      list = got.list.filter(x => x.eye || !full.includes(x.who)); // what is about the look joins what waits there
+    for (const x of list) this.put(t, x);
+    if (list.length) this.work.deal(t);
+    return list.length;
+  }
+  // Who has something waiting for them alone. More of it would only wait longer.
+  full(t) {
+    return this.work.rooms
+      .people(t)
+      .filter(p => this.work.live(t).some(j => j.state === 'open' && j.for === p.id && this.work.kept(t, j)))
+      .map(p => p.seat.name);
   }
   put(t, x) {
-    const want = x.who ? this.work.rooms.people(t).find(p => p.seat.name === x.who && !p.seat.ice)?.id : null;
+    const named = x.who ? this.work.rooms.people(t).find(p => p.seat.name === x.who && !p.seat.ice)?.id : null,
+      look = x.eye ? this.work.looks(t, {}, named) : null,
+      want = look?.who ?? named;
+    // It joins what of the look is waiting already, so it is made in one go.
+    if (look?.on)
+      return this.work.save(t, {
+        ...look.on,
+        ...this.work.join(look.on, x.title, x.said),
+        words: `${look.on.words ?? ''}\n${x.title}. ${x.missing}`.trim(),
+      });
     return this.work.save(t, {
       id: crypto.randomUUID().slice(0, 4),
       title: x.title,
       words: x.said
-        .map(n => `#${n}: ${clean(t.messages.find(m => m.n === n)?.text ?? '', x.said.length > 3 ? 900 : 2500)}`)
+        .map(
+          n => `#${n}: ${clean(withOld(t.messages).find(m => m.n === n)?.text ?? '', x.said.length > 3 ? 900 : 2500)}`,
+        )
         .join('\n'),
-      n: x.said.at(-1),
+      n: shownAt(t.messages, x.said.at(-1)),
       ahead: { said: x.said, missing: x.missing, where: x.where },
       ...(x.eye ? { eye: true } : {}),
-      ...(want ? { for: want, named: true } : {}),
+      ...(want ? { for: want, named: true, ...(look ? { taste: true } : {}) } : {}),
       state: 'open',
       by: null,
       from: null,
@@ -165,8 +203,8 @@ export class Ahead {
       of = (l, what) => (l.length ? `${what}:\n${l.map(line).join('\n')}` : ''),
       at = said.length - RECENT;
     return [
-      `People: ${names.join(', ')}. Free now: ${free.map(id => t.name(id)).join(', ')}. Give up to ${free.length + MORE} pieces.`,
-      `What the user said, oldest first:\n${said.map((m, i) => `#${m.n} ${clean(m.text, i < at ? 260 : 900)}`).join('\n')}`,
+      `People: ${names.join(', ')}. Free now: ${free.map(id => t.name(id)).join(', ')}. Give up to ${free.length + MORE} pieces.${this.full(t).length ? ` ${this.full(t).join(' and ')} already ${this.full(t).length > 1 ? 'have' : 'has'} something waiting, so nothing that only they may make: find what the others can do.` : ''}`,
+      `What the user said, oldest first:\n${said.map((m, i) => `#${m.n} ${m.old ? `[said earlier, in ${m.old.app}; what came of it there: ${m.came ? clean(m.came, 200) : 'nothing'}${m.files?.length ? `, changed ${m.files.slice(0, 4).join(', ')}` : ''}] ` : ''}${clean(m.text, i < at ? 260 : 900)}`).join('\n')}`,
       of(
         jobs.filter(j => ['doing', 'check', 'open'].includes(j.state)),
         'Going on now',

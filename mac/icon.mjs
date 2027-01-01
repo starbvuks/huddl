@@ -1,7 +1,7 @@
 // Draws the icon in the new look: the same two leaning in as icon.svg, both dark now, sharing one grainy glow.
 //   node mac/icon.mjs signal out.iconset     the ten pictures iconutil makes a Mac icon from
 //   node mac/icon.mjs signal out --windows   icon.ico and icon.png, as windows/icon.sh leaves them
-//   node mac/icon.mjs signal site --site     the site's logo, its tab icon, and the big one at the close without its eyes
+//   node mac/icon.mjs signal site --site     the site's logo and its tab icon
 //   node mac/icon.mjs signal - --tab         the app's own tab icon, as the text that goes into public/index.html
 // Every size is drawn for its own pixels instead of being scaled down: the grain is a pattern of whole cells and turns
 // to noise when shrunk, so it is drawn from 256 pixels up and the smaller ones get the same bands smooth.
@@ -93,10 +93,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     await writeFile(path.join(to, 'icon.png'), picture(256));
   } else if (how === '--site') {
     await writeFile(path.join(to, 'icon.png'), picture(128)); await writeFile(path.join(to, 'icon-32.png'), picture(32));
-    await writeFile(path.join(to, 'mascot.png'), png(render(name, 228, { bleed: true, eyes: false }), 228));
   } else if (how === '--tab') console.log('data:image/png;base64,' + png(render(name, 32, { bleed: true }), 32).toString('base64'));
   else for (const [file, size] of Object.entries(MAC)) await writeFile(path.join(to, `icon_${file}.png`), picture(size));
 }
 // The pictures the project keeps, to draw again when CHOSEN changes:
 //   node mac/icon.mjs chosen site --site && zsh windows/icon.sh && node mac/icon.mjs chosen - --tab   (that last text goes into public/index.html)
-// and the eyes in site/index.html take the look's eye colour.
+// and the two figures in site/site.css take the look's eye colour.

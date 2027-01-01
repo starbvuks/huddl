@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { Sense } from './sense.mjs';
+import { down } from './stays.mjs';
 import { clean } from './text.mjs';
 const git = (dir, ...args) =>
   new Promise((ok, no) =>
@@ -33,6 +34,7 @@ const KEPT = 80,
   LANDED = 200,
   FILES = 60,
   BUILDS = 3,
+  TAKEN = /EADDRINUSE|address already in use|port \d+ is (?:already )?in use/i,
   TOGETHER = 24, // test files in one run
   HEAVY = /\b(swift (test|build)|xcodebuild|cargo|gradlew?|bazel|cmake|ninja|make)\b/;
 // A check belongs to the code it checks. Written down in one copy with the full path to another, it would try that other one, and everybody's checks would stand in line for the same build folder. How many cores a build may use is not for one of them to say either.
@@ -228,6 +230,7 @@ export class Build {
     // calm: how long nothing new came in before all of it is tried again, most: how long that can wait at the longest. Without it, all is tried each time.
     this.calm = calm;
     this.most = most;
+    this.takenMs = 10_000;
     this.resting = new Map();
     this.dir = dir;
     this.run = run;
@@ -546,13 +549,25 @@ export class Build {
   }
   async round(t, by, b, root, back, all = true) {
     if (b.refresh && b.root === root && (!all || !this.calm)) {
+      // The server Huddl started last time shows the old version and sits on the address. One that somebody else started is left alone.
+      if (b.up) await down(b.up);
+      b.up = null;
       const at = await git(root, 'rev-parse', '--short', 'HEAD'),
-        r = await this.run(t, by, {
-          command: b.refresh,
-          cwd: root,
-          why: 'Bringing the version you open up to date',
-          quiet: true,
-        });
+        begin = () =>
+          this.run(t, by, {
+            command: b.refresh,
+            cwd: root,
+            why: 'Bringing the version you open up to date',
+            quiet: true,
+            ...(b.url ? { stays: b.url } : {}),
+          });
+      let r = await begin();
+      // Somebody tries their own part on that address for a moment. That passes, and nobody has to be called for it.
+      for (let i = 0; i < 3 && !r.ok && !r.off && TAKEN.test(r.out); i++) {
+        await new Promise(go => setTimeout(go, this.takenMs));
+        r = await begin();
+      }
+      if (r.stays) b.up = { pid: r.stays, command: b.refresh };
       if (r.off) return;
       b.shown = r.ok ? { commit: at, at: new Date().toISOString() } : b.shown;
       b.stuck = r.ok ? '' : tail(r.out, 600);

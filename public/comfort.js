@@ -32,22 +32,23 @@ export const get = k => {
   if (k.startsWith('side.')) return sideLook()[k.slice(5)];
   if (k === 'access') return accessOf(S.settings);
   if (o.at === 'thread') return mineIn(k.slice(2));
-  if (k === 'builder') return S.settings.lineup.some(s => s.id === S.settings.builder) ? S.settings.builder : '';
+  if (seated(k)) return S.settings.lineup.some(s => s.id === S.settings[k]) ? S.settings[k] : '';
   return S.settings?.[k] ?? o.def;
 };
 // What the open thread has for itself, and what it would have had: what new threads start with.
+const seated = k => k === 'builder' || k === 'designer';
 const mineIn = k => {
   const t = S.cur;
   if (!t) return;
   if (k === 'access') return accessOf(t);
-  if (k === 'builder') return t.seats.some(s => soulOf(t, s) === t.builder) ? t.builder : '';
+  if (seated(k)) return t.seats.some(s => soulOf(t, s) === t[k]) ? t[k] : '';
   if (['web', 'files', 'rooms'].includes(k)) return !!t[k];
   return k === 'voices' ? (t.voices ?? 0) : ['mode', 'depth'].includes(k) ? t[k] : t[k] !== false;
 };
 export const usual = o => {
   if (o.at !== 'thread') return o.def;
   const v = get(o.k.slice(2));
-  if (o.k !== 't.builder' || !v) return v;
+  if (!seated(o.k.slice(2)) || !v) return v;
   const s = S.cur.seats.find(s => s.id === v);
   return s ? soulOf(S.cur, s) : '';
 };

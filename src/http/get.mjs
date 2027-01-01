@@ -2,10 +2,12 @@
 import { KNOWN } from '../links.mjs';
 import { mapOf, reelOf, runOf } from '../map.mjs';
 import * as opened from '../open.mjs';
+import { refresh } from '../platform.mjs';
 import * as project from '../project.mjs';
 import { tally } from '../recap.mjs';
 import { asMarkdown } from '../app/threads.mjs';
 import { see } from '../app/see.mjs';
+import { hasBringin, plainly } from './post.mjs';
 import { GET_DEVICES } from './devices.mjs';
 import { attachedFile, canvasFile, madeFile, reportFile } from './files.mjs';
 
@@ -49,7 +51,8 @@ export const GET = {
   '/api/search': ({ app, asked, json }) => json(search(app.threads, asked.get('q') ?? '')),
   '/api/skills': async ({ app, json }) => json(await app.skills.view()),
   '/api/memory': ({ app, json }) => json(app.memory.items),
-  '/api/links': ({ app, json }) => json({ links: app.links.view(), known: KNOWN }),
+  '/api/links': ({ app, json }) => json({ ...app.links.now(), known: KNOWN }),
+  '/api/links/found': async ({ app, json }) => json(await app.found.view()),
   '/api/learned': ({ app, json }) => {
     const { wisdom } = app.work;
     return json(wisdom.projects().map(p => wisdom.list(p.key)));
@@ -76,11 +79,15 @@ export const GET = {
   '/api/folders': async ({ app, asked, json }) => json(await app.finder.browse(asked.get('p') ?? '')),
   '/api/setup': async ({ app, json }) => json(await app.setup.status()),
   '/api/keys': ({ app, json }) => json(app.keys.view()),
+  '/api/agents': async ({ app, json }) => {
+    await refresh();
+    return json(app.agents.view());
+  },
   '/api/usage': ({ app, json }) => json(app.meters()),
   '/api/spend': async ({ app, asked, json }) => json(await app.spend.view(Object.fromEntries(asked))),
   '/api/efforts': async ({ app, asked, json, end }) => {
     const p = asked.get('provider');
-    return ['kimi', 'opencode'].includes(p) || app.keys.has(p)
+    return ['kimi', 'opencode'].includes(p) || app.keys.has(p) || app.agents.has(p)
       ? json(await app.providers.efforts(p, asked.get('model')))
       : end(400, 'Bad request');
   },
@@ -129,6 +136,13 @@ export const GET_THREAD = {
   recap: ({ app: { rooms }, t, asked, json }) => {
     const counted = t.meta.side || t.meta.room ? [t] : rooms.ever(t).filter(r => !r.meta.room?.pair && !r.meta.side);
     return json(tally(counted, asked.get('since')));
+  },
+  // Conversations with Claude, Codex or T3 Code in this project, and one that was brought in, to read. The user's own, so not where a guest is.
+  bringin: async ({ app, t, rest: [id], json, end }) => {
+    if (!hasBringin(t)) return end(404, 'Not found');
+    if (!id) return plainly(async () => json({ list: await app.bringin.list(t) }))(/** @type {any} */ ({ end }));
+    const got = await app.bringin.read(t, id);
+    return got ? json(got) : end(404, 'Not found');
   },
   live: ({ app, t, res }) => {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
@@ -192,8 +206,9 @@ function search(threads, words) {
   if (q.length > 1)
     for (const t of threads.values())
       for (const m of t.messages.toReversed()) {
-        const i = m.text.toLowerCase().indexOf(q);
-        if (i < 0) continue;
+        const { text } = [m, ...(m.brought?.asks ?? [])].find(x => x.text.toLowerCase().includes(q)) ?? {};
+        if (!text) continue;
+        const i = text.toLowerCase().indexOf(q);
         hits.push({
           thread: t.meta.dm ? t.id : (t.meta.side ?? t.id),
           ...(t.meta.side && !t.meta.dm ? { side: t.id } : {}),
@@ -201,7 +216,7 @@ function search(threads, words) {
           n: m.n,
           at: m.at,
           name: m.from === 'user' ? (m.who ?? 'You') : t.name(m.from),
-          text: around(m.text, i),
+          text: around(text, i),
         });
         if (hits.length > 60) break;
       }

@@ -11,7 +11,7 @@ import { Thread } from '../src/thread.mjs';
 const wait = ms => new Promise(r => setTimeout(r, ms)),
   person = (name, provider = 'claude') => ({ id: name.toLowerCase(), name, provider, model: 'm' });
 let sessions = 0;
-function open(events, reply, meta = {}) {
+function open(events, reply, meta = {}, rules = '') {
   const log = [];
   const t = new Thread({
     id: 'abc',
@@ -22,30 +22,33 @@ function open(events, reply, meta = {}) {
     againMs: 1,
     save: (_, e) => events.push(JSON.parse(JSON.stringify(e))),
     emit: () => {},
-    agentFor: (seat, brief) => {
-      const a = {
-        seat: { ...seat },
-        brief,
-        session: null,
-        get fresh() {
-          return !a.session;
-        },
-        become: () => true,
-        reset() {
-          a.session = null;
-        },
-        abort() {
-          a.stop?.(new Error('stopped'));
-        },
-        turn(prompt) {
-          a.session ??= `s${++sessions}`;
-          log.push({ id: seat.id, prompt, session: a.session });
-          return new Promise((ok, no) => {
-            a.stop = no;
-            Promise.resolve(reply(seat.id, prompt)).then(ok, no);
-          });
-        },
-      };
+    agentFor: (seat, words) => {
+      const brief = words + rules,
+        a = {
+          seat: { ...seat },
+          brief,
+          session: null,
+          get fresh() {
+            return !a.session;
+          },
+          become: () => true,
+          reset() {
+            a.session = null;
+          },
+          abort() {
+            a.stop?.(new Error('stopped'));
+          },
+          turn(prompt) {
+            a.session ??= `s${++sessions}`;
+            log.push({ id: seat.id, prompt, session: a.session, anew: !!a.anew });
+            a.told = a.brief;
+            a.anew = false;
+            return new Promise((ok, no) => {
+              a.stop = no;
+              Promise.resolve(reply(seat.id, prompt)).then(ok, no);
+            });
+          },
+        };
       return a;
     },
   });
@@ -85,6 +88,33 @@ test('after a restart everyone goes on in their own conversation and hears only 
     assert.match(p.prompt, /What now\?/);
     assert.doesNotMatch(p.prompt, /marmalade|The room so far/);
   }
+});
+
+test('how Huddl works now is told after an update, also to who sat still through several', async t => {
+  const f = files(t),
+    events = [],
+    one = open(events, () => 'hello');
+  one.t.say('Hi');
+  await one.calm();
+  f.minds(one.t).close();
+  // Two updates with nobody saying anything: the first brings new rules, the second none.
+  for (let i = 0; i < 2; i++) {
+    const idle = open(events, () => 'x', {}, 'NEW RULES'),
+      m = f.minds(idle.t);
+    assert.equal(m.restore(), 2);
+    m.close();
+  }
+  const two = open(events, () => 'hello again', {}, 'NEW RULES');
+  f.minds(two.t).restore();
+  two.t.say('And now?');
+  await two.calm();
+  for (const id of ['ann', 'bob']) assert.equal(two.log.find(l => l.id === id).anew, true);
+  f.minds(two.t).close();
+  const three = open(events, () => 'still here', {}, 'NEW RULES');
+  f.minds(three.t).restore();
+  three.t.say('Once more');
+  await three.calm();
+  for (const id of ['ann', 'bob']) assert.equal(three.log.find(l => l.id === id).anew, false, 'once is enough');
 });
 
 for (const [what, meta] of [

@@ -4,7 +4,7 @@ One room for several AI models. You say something once, all of them hear it at t
 
 <!-- Picture: the main window with a thread, the work card and the board. Put it in docs/ and link it here. -->
 
-- **Your own accounts.** Huddl runs the command line tools of Claude, Codex, Cursor, Kimi and OpenCode with the sign-ins they already have. Other providers work with a key.
+- **Your own accounts.** Huddl runs the command line tools of Claude, Codex, Cursor, Kimi and OpenCode with the sign-ins they already have. Eighteen more agents that speak ACP can be added in Settings, AI accounts: GitHub Copilot, Gemini CLI, Goose, Antigravity, Devin, Droid, Grok, Pi, Oh My Pi, Amp, Kilo, Auggie, Qwen Code, Cline, Mistral Vibe, Kiro, Qoder and Junie, or any other by the command that starts it. Other providers work with a key.
 - **They work, you decide.** Models can run commands, edit files and use a browser. Every step shows in the thread, and how much goes ahead without asking is set per thread.
 - **Everything stays here.** Conversations are plain files on your computer. Huddl has no server of its own; what you write goes to the providers of the models in the room, and nowhere else unless you connect an app, share a link (Huddl looks up its title) or invite somebody.
 

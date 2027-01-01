@@ -911,3 +911,61 @@
 .line .oops {
   max-width: var(--read);
 }
+/* ---------- a conversation from outside that was brought in ---------- */
+.msg.brought {
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.oldHead {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 52px;
+  padding: 9px 14px;
+  text-align: left;
+}
+.oldHead:hover {
+  background: var(--fill);
+}
+.oldHead:focus-visible {
+  outline-offset: -2px;
+}
+.oldHead > svg {
+  flex: none;
+  color: var(--dim);
+  font-size: 16px;
+}
+.oldHead > svg:last-child {
+  color: var(--faint);
+  font-size: 14px;
+  transition: transform 0.15s;
+}
+.oldHead[aria-expanded="true"] > svg:last-child {
+  transform: rotate(90deg);
+}
+.oldHead .grow {
+  min-width: 0;
+}
+.oldHead b {
+  display: block;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.oldHead small {
+  display: block;
+  color: var(--faint);
+  font-size: 12.5px;
+}
+.msg.brought > .oldIn {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .oldHead > svg:last-child {
+    transition: none;
+  }
+}

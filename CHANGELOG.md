@@ -4,6 +4,66 @@ What changed for the people who use Huddl, newest first. The form is [Keep a Cha
 
 ## [Unreleased]
 
+## [1.6.0] - 2027-01-01
+
+### Added
+- Bring in a conversation. A conversation you had with Claude Code, Codex or T3 Code in the same project can go on in Huddl: on the start of a new thread, under "Add someone" and in the command search. The same agent goes on with everything it remembers, and the original stays as it is. The others get what you asked for there, in your own words, and it is listed under "Asked for". If an agent cannot go on, the conversation comes in as text. Bring it in again later, and only what is new is added.
+- Many screens at once. When you ask for something with several screens, one agent writes down what they all share, everybody makes a share of it from that very moment, and one brings it together at the end.
+- Several wishes in one message, one of them with many screens: that one gets most of the people, and for each of the others somebody stays, so all of it starts at once.
+- You hear from whoever is making something: a first word in the chat within seconds, and what they say while they work on their card.
+- Work you judge by eye shows a first picture early, and two or three directions when it is a whole new look.
+- Eighteen more agents can sit in a room: GitHub Copilot, Gemini CLI, Goose, Antigravity, Devin, Droid, Grok's own app, Pi, Oh My Pi, Amp, Kilo, Auggie, Qwen Code, Cline, Mistral Vibe, Kiro, Qoder and Junie. Settings, AI accounts shows the ones already on this computer, and "Add an agent" finds the rest, installs them and opens their sign-in.
+- "Another ACP agent" takes any program that speaks the Agent Client Protocol, by the command that starts it. It is tried before it is kept.
+- Found on this computer: Settings, Apps shows the apps you already set up for Claude Code, Codex, Cursor, OpenCode, Kimi, Gemini, VS Code, Claude and T3 Code, once each. Connect one or all with a click. Nothing starts before that, and keys are kept sealed.
+- OpenUI is among the apps to connect: screens of real products, for design work.
+- For each connected app you choose who can use it: everyone, or only some of your AIs.
+- The skills and apps inside your Claude Code and Codex plugins work for everyone in a thread. Hooks and commands of a plugin stay with the app it was made for.
+- Every AI knows which of your apps and skills there are and what they are good for, and reaches for one by itself when it fits.
+
+### Changed
+- One person designs. Whatever you judge by looking at it goes to the same one, as one piece of work with everything you said about the look, instead of being handed out screen by screen. They begin with real examples, change what is shared, and compare their pictures with the examples before they are done. The others build what is behind it. Huddl picks who has the best eye; you can choose in Settings, for all threads or for one.
+- What you asked for goes before what they thought of themselves. Huddl used to look for your unfinished wishes only once the list was empty, and they kept it full with checks and extras of their own. In a long project, only trying something is no job of its own any more.
+- Nobody can run a command that would close everything you have open, not even in YOLO. Huddl looks first whom a command would hit. Stopping one program works as before.
+- At the end of a big job with many screens everybody tries another way through it at the same moment. Until now one went over all of it alone while the rest waited.
+- Agents who make something read far less before they start.
+- Settings, Apps says in plain words how each app stands (works, needs you to sign in, needs a key, does not answer and why), with the button that mends it. An app that stops is started again by itself.
+- Long answers of an app come in parts, so nothing is cut away.
+
+### Fixed
+- Cursor's plan that starts over every seven days says "This week". Its own page calls it monthly, and Huddl went on with that word once it had used it.
+- An OpenCode agent whose free use is up goes on ice until it is back, like every other agent. It used to show an error and keep its work.
+- When Cursor's servers stumble, the agent tries again by itself and still knows the conversation. Its error used to stand in the chat as if it were the answer, and the agent sat still.
+- Finished work always gets in. A merge that was cut off left a note in the project folder, and Git refused everything after it until somebody cleared it by hand. Huddl now puts back what the note points to, or keeps it in the stash, and goes on. It waits when somebody else holds the folder for a moment, and leaves uncommitted changes where they are unless both touch the same file.
+- Agents no longer stand in line for a test while the computer has nothing to do. Huddl went by a number that is high on any Mac with many small programs; now it looks at how much of the processor and the memory is really in use.
+- After an update, every agent hears how Huddl works now before its next step. One that sat still through two updates in a row was taken to know already.
+- What one agent makes for the others, like the texts of a menu, is always connected. When it came in just after the shared ground was done, nobody heard of it.
+- The version you open is a server? Huddl starts it anew after each change. It used to wait for that server to end, held back every later check, and collided with it at the next change.
+- Finished screens no longer wait for a busy agent to sign off the ground they stand on.
+- Finding a project: most of them were lost on the way, so Huddl often knew a handful out of hundreds. All of them are there now.
+- "Bring in a conversation" opens in the middle of the chat. After picking a project it could land in the corner, under the buttons of the window.
+- The start of a new thread is one tidy list: your projects, another one, or a conversation to bring in.
+- When several make one product, the one who designs begins with the screen people see first at the same moment as somebody else lays the technical ground. Before, that screen went to whoever was free first.
+- Pictures and texts made on the side have a limit too, so nobody draws while whole screens wait for somebody.
+- The last pass over the look has a limit: the three things that strike first, then it is done. What could be nicer beyond that comes after.
+- Trying a finished part begins as soon as that part is there. It used to wait for the slowest part of all, with several agents looking on.
+- A server an agent left running no longer keeps them from starting the next job, or your message from reaching them. In a measured run that cost five minutes.
+- Whoever saved their part and waits for what everybody builds on keeps it, and makes the next part meanwhile. It used to be taken away as stuck and made a second time by somebody else.
+- OpenCode starts on a computer that never had it.
+- Whoever had left a test server running got no more work until it ended. Now they get the next job right away.
+- As long as something is still to be made, nobody is taken off to read what others finished.
+- When nobody has answered you after twenty seconds, somebody else does.
+- A plan that starts over every week is called a week, not a month.
+- One job that waits for a certain agent no longer keeps everybody else from getting work.
+- Programs installed with nvm, mise, volta, fnm, asdf, bun, pnpm, scoop or winget are found, also when Huddl was opened from the Dock or the Start menu.
+- Behind a proxy, the AIs reach the tools of the room.
+- OpenCode starts on a new Mac on which nothing has made its folders yet.
+- When an AI is signed out in the middle of a thread, its message has a button to sign in.
+- "Everybody busy" also works in threads set to "Get it done". There, whoever was free had been left standing around.
+- A project that came to rest is checked once more against everything you asked for, also right after an update, and what is missing is handed out.
+- Pictures from an app are seen as pictures, also when the app hides them in text or behind a link, and when it took long to answer.
+- Grok's own app can use the tools of the room.
+- Keys that were part of an app's command or address are kept sealed too, and no longer show in Settings.
+
 ## [1.5.0] - 2026-12-31
 
 ### Added
@@ -136,6 +196,7 @@ The first tagged version. It began on 2026-12-26 as "Idea Room" and has been cal
 - **Windows**: an app with an installer, tested on Windows on GitHub.
 
 [Unreleased]: https://github.com/starbvuks/huddl/commits/main
+[1.6.0]: https://github.com/starbvuks/huddl/releases/tag/v1.6.0
 [1.5.0]: https://github.com/starbvuks/huddl/releases/tag/v1.5.0
 [1.4.2]: https://github.com/starbvuks/huddl/releases/tag/v1.4.2
 [1.4.1]: https://github.com/starbvuks/huddl/releases/tag/v1.4.1

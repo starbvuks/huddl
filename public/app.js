@@ -1,7 +1,6 @@
 // The page itself: starts everything, opens threads, keeps the list, the header and the message box, and hears what happens
 // on the server. Each part of the window has a file of its own; what they share is in core.js.
 import './pics.js';
-import { welcome } from './setup.js';
 import { drawGuest, enter, gone, invite, JOINS, may, sureWith } from './guest.js';
 import {
   loader,
@@ -592,7 +591,7 @@ async function slashMenu(q) {
   };
 }
 async function atMenu() {
-  const slash = S.cur && text.value.slice(0, text.selectionStart).match(/(?:^|\s)\/([\w.-]{0,40})$/);
+  const slash = S.cur && text.value.slice(0, text.selectionStart).match(/(?:^|\s)\/([\w.:-]{0,60})$/);
   if (slash) return slashMenu(slash[1]);
   const mine = ++asked,
     m = text.value.slice(0, text.selectionStart).match(/(?:^|\s)@([\w./ -]{0,60})$/),
@@ -656,7 +655,7 @@ function pickAt(b) {
     skill = 'skill' in b.dataset,
     before = text.value
       .slice(0, p)
-      .replace(skill ? /\/[\w.-]{0,40}$/ : /@[\w./ -]{0,60}$/, () =>
+      .replace(skill ? /\/[\w.:-]{0,60}$/ : /@[\w./ -]{0,60}$/, () =>
         skill ? `/${name} ` : 'file' in b.dataset ? `\`${name}\` ` : `@${name} `,
       );
   if (skill) store.skills = JSON.stringify([name, ...lately().filter(x => x !== name)].slice(0, 12));
@@ -784,6 +783,10 @@ async function workIn(p) {
     note(e.message);
   }
 }
+// A conversation from Claude Code, Codex or T3 Code, brought in here. The same: only when it is asked for.
+const old = () => import('./bring.js');
+const bringIn = at => old().then(p => p.pickOld(at, { workIn, open, go }));
+document.addEventListener('bringin', e => bringIn(e.detail));
 setTimeout(() => picker().then(p => p.atHand(workIn)), 400);
 export function keep(at, m) {
   const box = show(
@@ -1148,6 +1151,8 @@ const makeDm = async soul => {
   return d.id;
 };
 export const DO = {
+  bringIn,
+  brought: b => old().then(p => p.openOld(b.closest('.brought'))),
   ...PANEL,
   ...ICE,
   ...YOU,
@@ -1729,7 +1734,7 @@ async function start(first) {
   if (s.setup && !S.side) {
     S.settings = s.settings;
     S.catalog = s.catalog;
-    return welcome(t => {
+    return (await import('./setup.js')).welcome(t => {
       location.hash = t.id;
       start(true);
     });
@@ -1835,6 +1840,7 @@ here('message', ({ message: m }) => {
   atFrame(drawBoard, drawTools, drawDigest);
   markSeen();
 });
+here('brought', d => old().then(p => p.changed(d)));
 here('act', ({ act: a }) => {
   const i = S.cur.acts.findIndex(x => x.id === a.id);
   if (i < 0) S.cur.acts.push(a);
@@ -1953,6 +1959,7 @@ on('thread', d => {
       split: d.split,
       pair: d.pair,
       builder: d.builder,
+      designer: d.designer,
       further: d.further,
       full: d.full,
       trust: d.trust,
@@ -2068,7 +2075,7 @@ here('takes', ({ n, takes, room }) => {
     worked({}, null, n);
   }
 });
-on('links', d => document.dispatchEvent(new CustomEvent('links', { detail: d.links })));
+on('links', d => document.dispatchEvent(new CustomEvent('links', { detail: d })));
 on('memory', d => document.dispatchEvent(new CustomEvent('memory', { detail: d.items })));
 on('usage', d => {
   newlyHeld(S.usage, d.usage);

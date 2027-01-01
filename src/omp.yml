@@ -1,0 +1,5 @@
+# For Oh My Pi: the tools of the room as plain tools, not as commands of its shell, and a moment to find them.
+tools:
+  commands: false
+mcp:
+  startupTimeoutMs: 5000

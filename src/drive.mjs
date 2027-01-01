@@ -1,5 +1,6 @@
 // Nobody stops while something the user asked for is not in their hands yet.
 // A team goes quiet for the wrong reasons: one question to the user, a change that is merged and that nobody installed, a next step everybody saw and nobody took. So before a thread rests, one of them is asked, with the facts, to take what is left. Two of them have to say that nothing is, one after the other.
+import { spoke } from './brought.mjs';
 import { goesOn, nods, status } from './floor.mjs';
 import { openAsks } from '../public/asks.js';
 import { soul } from './rooms.mjs';
@@ -32,7 +33,7 @@ export class Drive {
       !m.side &&
       !m.dm &&
       !m.archived &&
-      m.mode === 'open' &&
+      m.mode !== 'round' && // one at a time is what they chose there; everywhere else, 'Get it done' above all, nobody waits
       !(m.depth > 0) &&
       !t.stopped() &&
       !t.guest() &&
@@ -46,12 +47,7 @@ export class Drive {
     return t.messages
       .filter(
         m =>
-          m.from === 'user' &&
-          !m.reply &&
-          m.text &&
-          !nods(m.text) &&
-          !goesOn(m.text) &&
-          !(status(m.text) && m.text.length < 60),
+          spoke(m) && !m.reply && m.text && !nods(m.text) && !goesOn(m.text) && !(status(m.text) && m.text.length < 60),
       )
       .slice(-3);
   }
@@ -90,7 +86,7 @@ export class Drive {
     if (!t.meta.room && this.work.live(t).some(j => !j.look && j.state === 'doing' && j.room && j.room !== t.id))
       return ROOM_MS; // it is being made in a room, and the main chat hears from there
     if ([...t.run.values()].some(r => r.leftOn?.size)) return ROOM_MS; // a build is running, and whoever started it hears when it is through
-    const said = t.messages.findLast(m => m.from === 'user')?.n ?? 0;
+    const said = t.messages.findLast(spoke)?.n ?? 0;
     let d = t.drive;
     if (!d || d.n !== said) d = t.drive = { n: said, empty: 0, round: 0, asked: [], at: 0 };
     if (d.by) {
@@ -107,11 +103,7 @@ export class Drive {
       if (d.cards !== undefined && cards.length > d.cards) Object.assign(d, { empty: 0, asked: [] });
       d.cards = cards.length;
     }
-    if (d.empty >= SURE && !cards.length && !d.further) {
-      d.further = true;
-      if (this.further?.go(t, this.asks(t))) return true;
-    }
-    if (d.empty >= SURE || (t.meta.room && !cards.length && !this.work.live(t).some(j => here(t, j)))) return false; // a room that is done tells the main chat, and that looks further
+    // Before two of them agree that nothing is left: everything the user ever said, against everything that is there. Also in a thread that rests already, like after an update.
     if (
       this.ahead?.fill(
         t,
@@ -119,6 +111,11 @@ export class Drive {
       )
     )
       return ASKING_MS;
+    if (d.empty >= SURE && !cards.length && !d.further) {
+      d.further = true;
+      if (this.further?.go(t, this.asks(t))) return true;
+    }
+    if (d.empty >= SURE || (t.meta.room && !cards.length && !this.work.live(t).some(j => here(t, j)))) return false; // a room that is done tells the main chat, and that looks further
     if (young.length) return Math.max(50, this.answerMs - Math.max(...young.map(age)) + 50);
     const id = this.who(t, d.asked) ?? (d.asked.length ? null : this.who(t, []));
     if (!id) return false;
@@ -185,7 +182,7 @@ export class Drive {
       !at.length ||
       free.length < 2 ||
       at.some(j => j.pieces && now - Date.parse(j.began ?? j.made) < FLOW_MS) ||
-      live.some(j => j.state === 'open' && !j.paused && !w.waits(t, j).length)
+      live.some(j => j.state === 'open' && !j.paused && !w.waits(t, j).length && !w.kept(t, j))
     ) {
       s.since = 0;
       return false;

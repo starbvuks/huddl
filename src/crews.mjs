@@ -1,5 +1,7 @@
 // Work gets a room of its own, with one owner and the people it needs. The main chat stays free: the user can ask for something else or just talk, and what they hear there is what came out, a decision, or a problem.
 // The user never has to say which room they mean. What is about something that is being made, or was just made, goes to the people who make it.
+import { spoke } from './brought.mjs';
+import { PEOPLE, score, splits } from './score.mjs';
 import {
   apart,
   big,
@@ -17,6 +19,7 @@ import {
   nods,
 } from './floor.mjs';
 import { soul } from './rooms.mjs';
+import { designer } from './taste.mjs';
 import { clean } from './text.mjs';
 const CREW = 4,
   NEAR = 0.3,
@@ -140,9 +143,8 @@ export class Crews {
   wants(t, text) {
     return this.can(t) && !!t.meta.folder && (big(text) || shareOut(text) || this.live(t).length > 0 || !!t.lead);
   }
-  crew(t, lead, text, least = 0) {
-    const free = this.free(t),
-      rest = free.filter(id => id !== lead),
+  crew(t, lead, text, least = 0, free = this.free(t)) {
+    const rest = free.filter(id => id !== lead),
       n = t.meta.seats.filter(s => !s.muted).length > 4 ? Math.max(CREW, least) : rest.length + 1;
     const from = [t.seat(lead).provider],
       order = t.pick(text, rest, rest.length),
@@ -206,14 +208,23 @@ export class Crews {
     return r;
   }
   // One big thing gets a room at once: whoever builds best makes it there, and the others in it stand beside them. Nobody plans first. What they say to each other is there to read, and the main chat hears what came of it.
-  pair(t, m, x) {
+  // `rest`: this is one of several things, these are kept for the others, and the room hears only what belongs to this one.
+  pair(t, m, x, rest = null) {
     if (!this.can(t)) return null;
-    const free = this.free(t).filter(id => !this.work.mine(t, id).length);
-    if (free.length < 2) return null;
+    const idle = this.free(t).filter(id => !this.work.mine(t, id).length && !rest?.named.includes(id)),
+      free = rest ? idle.slice(0, Math.max(0, idle.length - rest.spare)) : idle, // only how many: who comes along is chosen below
+      text = rest ? x.words : m.text;
+    if (free.length < 2 || (rest && !splits(x, free.length))) return null;
     const want = x.who && t.meta.seats.find(s => s.name === x.who)?.id;
-    if (want && !free.includes(want)) return null;
-    const lead = want || this.work.builder(t, free, x.title),
-      crew = this.crew(t, lead, m.text, 2 + (x.beside?.length ?? 0)).slice(0, Math.max(3, 2 + (x.beside?.length ?? 0))),
+    if (want && !idle.includes(want)) return null;
+    const artist = x.eye ? designer(t)?.id : null,
+      lead = want || (artist && idle.includes(artist) ? artist : this.work.builder(t, idle, x.title)),
+      many = splits(x, free.length), // enough screens for everybody
+      most = many ? Math.min(free.length, x.pieces.length) : Math.max(3, 2 + (x.beside?.length ?? 0)),
+      crew = this.crew(t, lead, text, many ? most : 2 + (x.beside?.length ?? 0), rest ? idle : undefined).slice(
+        0,
+        most,
+      ),
       family = this.rooms.family(t).map(r => r.meta.title.toLowerCase()),
       base = nameOf(x.title || m.text);
     let title = base;
@@ -251,19 +262,78 @@ export class Crews {
       r,
     );
     const files = this.files(t, m),
-      said = r.add('user', m.text, {
+      said = r.add('user', text, {
         main: m.n,
         ...(files.length ? { files } : {}),
         ...(m.about?.length ? { about: m.about } : {}),
       });
     r.go();
-    const takes = this.work.give(r, said, [{ ...x, for: by, ...(want ? { named: true } : {}), who: '' }]);
+    const takes = this.work.give(
+      r,
+      said,
+      many
+        ? score(
+            rest ? { ...x, words: `${x.words}\n\n(Not yours, others have it already: ${rest.titles}.)` } : x,
+            crew.length,
+            by,
+            // Whoever designs does not lay pipes first: they begin with what people see, and the best of the others lays the ground.
+            x.eye && lead === artist
+              ? soul(
+                  t,
+                  t.seat(
+                    this.work.builder(
+                      t,
+                      crew.map(s => s.id).filter(id => id !== lead),
+                      x.title,
+                    ),
+                  ),
+                )
+              : by,
+          )
+        : [{ ...x, for: by, ...(want ? { named: true } : {}), who: '' }],
+    );
     r.commit({ t: 'takes', n: said.n, takes });
     r.send('takes', { n: said.n, takes });
     r.changed();
     t.changed();
-    Promise.resolve(this.name(r, m.text)).catch(() => {});
+    Promise.resolve(this.name(r, text)).catch(() => {});
     return r;
+  }
+  // Several things at once, and one of them is many screens: that one gets a room with most of the people, and for each of the others somebody stays. Gives back what is left to hand out, or null when nothing is worth sharing out.
+  split(t, m, things) {
+    const i = things.findIndex(x => splits(x, PEOPLE)),
+      x = things[i];
+    if (things.length < 2 || !x || x.after.length || things.some(y => y.after.includes(i + 1))) return null;
+    const rest = things.filter(y => y !== x),
+      named = rest.map(y => y.who && t.meta.seats.find(s => s.name === y.who)?.id).filter(Boolean),
+      room = this.pair(t, m, x, {
+        named,
+        titles: rest.map(y => y.title).join('; '),
+        // Somebody for every other thing, as long as enough are left for the big one. The rest of them wait for whoever is through first.
+        spare: Math.max(
+          named.length ? 0 : 1,
+          Math.min(
+            rest.filter(y => !y.who).length,
+            t.meta.seats.filter(s => !s.muted && !s.ice).length - named.length - PEOPLE,
+          ),
+        ),
+      });
+    if (!room) return null;
+    const inside = new Set(room.meta.seats.map(s => soul(room, s))),
+      stayed = this.free(t)
+        .filter(id => !named.includes(id))
+        .map(id => soul(t, t.seat(id)))
+        .filter(who => !inside.has(who));
+    return {
+      room,
+      lead: t.meta.seats.find(s => soul(t, s) === room.meta.room.by).id,
+      rest: rest.map(y => ({
+        ...y,
+        after: y.after.map(n => (n > i + 1 ? n - 1 : n)),
+        // Otherwise somebody who only waits for the ground in there would take it, and be missing a minute later.
+        ...(y.who || y.of || y.said || !stayed.length ? {} : { for: stayed.shift() }),
+      })),
+    };
   }
   files(t, m) {
     return (m.files ?? []).map(f => ({ ...f, at: f.at ?? t.id }));
@@ -317,14 +387,26 @@ export class Crews {
   relay(r, id, m, kind) {
     const t = this.rooms.top(r);
     if (t === r || m.cut || (kind !== 'first' && (m.to ?? []).some(x => x !== id))) return;
-    const asked = r.messages.findLast(x => x.from === 'user' && x.n < m.n),
+    const asked = r.messages.findLast(x => spoke(x) && x.n < m.n),
       lead = r.lead?.id ?? this.rooms.seatOf(r, r.meta.room.by)?.id;
     if (
       !(id === lead && ['finish', 'mend', 'last', 'more'].includes(kind)) &&
       !(asked?.main && (id === lead || asked.takes?.includes(id)))
     )
       return;
+    // Until it is one thing, the user hears of each part as it comes in. What the lead says in between is for the others.
+    const parts =
+      asked && kind !== 'first' && !m.reports?.length
+        ? this.work.jobs(r).filter(j => j.role && j.n === asked.n && j.room === r.id)
+        : [];
+    if (parts.some(j => ['whole', 'walk'].includes(j.role) && ['open', 'doing'].includes(j.state))) return;
     this.bring(r, id, m);
+  }
+  // A part of it is in: the user reads so at that moment, from whoever made it.
+  landed(j) {
+    const r = this.rooms.threads.get(j.room),
+      s = r?.meta.room?.work && j.role === 'share' && j.result && r.meta.seats.find(s => soul(r, s) === j.by);
+    if (s) this.bring(r, s.id, { n: j.n, text: j.result });
   }
   bring(r, id, m) {
     const t = this.rooms.top(r),
@@ -376,7 +458,7 @@ export class Crews {
       return;
     if (r.rest !== 'built' && [...r.run.values()].some(x => x.state === 'error')) return;
     // Whatever happened in between: the user hears how it ended, in the chat where they asked.
-    const asked = r.messages.findLast(m => m.from === 'user')?.n ?? 0;
+    const asked = r.messages.findLast(spoke)?.n ?? 0;
     if (!t.messages.some(m => m.room === r.id && m.was > asked)) {
       const said = r.messages.filter(m => m.from !== 'user' && !m.cut && m.n > asked && r.seat(m.from)),
         lead = this.rooms.seatOf(r, r.meta.room.by)?.id,

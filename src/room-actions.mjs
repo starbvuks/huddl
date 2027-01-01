@@ -1,5 +1,6 @@
 // The `rooms` tool: what a model can do with rooms. One function for each action; each gives back what the model reads,
 // and an error is read by it too, so both say what to do next. The rooms themselves are in rooms.mjs.
+import { spoke } from './brought.mjs';
 import { soul } from './soul.mjs';
 import { clean, whole } from './text.mjs';
 import { untilSays } from '../public/until.js';
@@ -390,7 +391,7 @@ function shut(rooms, { t, me, seat, name, why, a }, r) {
 /** Only the user's own words count, and only fresh ones: nobody benches a colleague on a whim, and nobody is woken behind the user's back. */
 function askedFor(rooms, t) {
   const near = [t, ...rooms.family(mainOf(rooms, t))],
-    m = near.flatMap(r => r.messages.filter(m => m.from === 'user' && !m.who)).sort((a, b) => a.at.localeCompare(b.at));
+    m = near.flatMap(r => r.messages.filter(m => spoke(m) && !m.who)).sort((a, b) => a.at.localeCompare(b.at));
   if (!m.length || Date.now() - +new Date(m.at(-1).at) > USER_ASKED_MS)
     throw new Error('Only when the user asks for it, and they have not written for a while. Put it to them instead.');
 }

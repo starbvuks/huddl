@@ -56,7 +56,7 @@ export const spelled = id =>
     .join(' ')
     .replace('~', '-');
 const OUT =
-    /\b401\b|unauthori[sz]ed|not (signed|logged) in|(sign|log)(ged)?[ -]?(in|out)\b|authenticat|refresh token|token[^.]{0,30}(expired|revoked|invalid)/i,
+    /\b401\b|unauthori[sz]ed|not (signed|logged) in|(sign|log)(ed|ged)?[ -]?(in|out)\b|authenticat|refresh token|token[^.]{0,30}(expired|revoked|invalid)/i,
   GONE = /ENOENT|not installed|command not found/i;
 // Why somebody could not answer, for the person reading it: what is the matter, and where it is put right if that is with the account.
 export function troubleOf(error, maker, own = false) {

@@ -176,6 +176,45 @@
   font-weight: 550;
   margin-right: 6px;
 }
+/* What whoever makes it says about it, in their own words */
+.wk-says {
+  margin-top: 1px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.wk-what:has(.wk-says:not(:empty)) .wk-t > span {
+  color: var(--dim);
+}
+.wk-says:empty {
+  display: none;
+}
+.wk-says:not(:empty) + .wk-now {
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 18px;
+}
+.wk-told {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.wk-told li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 8px;
+}
+.wk-told time {
+  color: var(--faint);
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
 .wk-now {
   color: var(--dim);
   overflow: hidden;
@@ -1117,5 +1156,15 @@
   text-decoration: line-through;
 }
 .asRest {
+  color: var(--faint);
+}
+.asCame {
+  margin: 2px 0 8px;
+  color: var(--dim);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.asCame small {
+  display: block;
   color: var(--faint);
 }

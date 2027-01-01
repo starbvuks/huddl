@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -136,4 +136,70 @@ test('on Windows packages come along as a real copy, but not when some of them o
   await symlink(path.join(root, 'own'), path.join(root, 'node_modules/@me/own'), 'junction');
   const b = await copies.make(root, 'Two', 'bbbb');
   assert.ok(!existsSync(path.join(b.path, 'node_modules')));
+});
+
+test('a merge that was cut off never keeps later work out, and nothing uncommitted is lost', async t => {
+  const { root, git, copies, change } = await project(t),
+    note = path.join(root, '.git/MERGE_AUTOSTASH'),
+    old = new Date(Date.now() - 60_000),
+    words = f => readFile(path.join(root, f), 'utf8'),
+    leave = async () => {
+      await writeFile(note, `${git(root, 'stash', 'create')}\n`);
+      await utimes(note, old, old);
+    };
+  await writeFile(path.join(root, 'mine.txt'), 'one\n');
+  git(root, 'add', '-A');
+  git(root, 'commit', '-qm', 'two');
+  // Cut off before the changes were put aside: they are still in the folder.
+  const a = await copies.make(root, 'Add a thing', 'aaaa');
+  await change(a, 'a.txt', 'b\n');
+  await writeFile(path.join(root, 'mine.txt'), 'not committed\n');
+  await leave();
+  assert.throws(() => git(root, 'merge', '--autostash', a.branch), 'Git itself refuses');
+  assert.equal((await copies.bring(a)).ok, true);
+  assert.equal(await words('a.txt'), 'b\n');
+  assert.equal(await words('mine.txt'), 'not committed\n');
+  assert.ok(!existsSync(note));
+  assert.equal(git(root, 'stash', 'list'), '', 'what is in the folder needs no second copy');
+  // Cut off after they were put aside: they are gone from the folder and come back.
+  const b = await copies.make(root, 'Add another', 'bbbb');
+  await change(b, 'a.txt', 'c\n');
+  await leave();
+  git(root, 'checkout', '--', 'mine.txt');
+  assert.equal((await copies.bring(b)).ok, true);
+  assert.equal(await words('mine.txt'), 'not committed\n');
+  // Somebody wrote on since: theirs stays, the older words are kept in the stash.
+  const c = await copies.make(root, 'Add a third', 'cccc');
+  await change(c, 'a.txt', 'd\n');
+  await leave();
+  await writeFile(path.join(root, 'mine.txt'), 'newer\n');
+  assert.equal((await copies.bring(c)).ok, true);
+  assert.equal(await words('mine.txt'), 'newer\n');
+  assert.match(git(root, 'stash', 'list'), /Kept by Huddl/);
+  assert.match(git(root, 'show', 'stash@{0}:mine.txt'), /not committed/);
+});
+test('a merge somebody is in the middle of is left alone', async t => {
+  const { root, git, copies } = await project(t),
+    note = path.join(root, '.git/MERGE_AUTOSTASH');
+  await writeFile(path.join(root, 'a.txt'), 'x\n');
+  await writeFile(note, `${git(root, 'stash', 'create')}\n`);
+  assert.equal(await copies.mend(root), false, 'it may be going on this second');
+  const old = new Date(Date.now() - 60_000);
+  await utimes(note, old, old);
+  await writeFile(path.join(root, '.git/MERGE_HEAD'), `${git(root, 'rev-parse', 'HEAD')}\n`);
+  assert.equal(await copies.mend(root), false, 'there are conflicts somebody is solving');
+  assert.ok(existsSync(note));
+});
+test('work comes in although somebody holds the folder for a moment', async t => {
+  const { root, git, copies, change } = await project(t),
+    a = await copies.make(root, 'Add a thing', 'aaaa'),
+    lock = path.join(root, '.git/index.lock');
+  await change(a, 'b.txt', 'b\n');
+  await writeFile(path.join(root, 'a.txt'), 'not committed\n');
+  await writeFile(lock, '');
+  setTimeout(() => rm(lock), 900);
+  assert.equal((await copies.bring(a)).ok, true);
+  assert.equal(await readFile(path.join(root, 'b.txt'), 'utf8'), 'b\n');
+  assert.equal(await readFile(path.join(root, 'a.txt'), 'utf8'), 'not committed\n');
+  assert.equal(git(root, 'stash', 'list'), '');
 });

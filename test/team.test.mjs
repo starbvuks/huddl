@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promptFor } from '../src/prompt.mjs';
@@ -389,6 +389,48 @@ test('skills are found, opened, and never lead outside their folder', async t =>
   await assert.rejects(s.tool({ read: 'tide-charts', file: '../../../x' }), /not part/);
   off = ['tide-charts'];
   await assert.rejects(s.tool({ read: 'tide-charts' }), /turned it off/);
+});
+test('every agent is told the skills its own app does not show, once each, with those of plugins', async t => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'skills-')),
+    put = async (f, s) => {
+      await mkdir(path.dirname(path.join(home, f)), { recursive: true });
+      await writeFile(path.join(home, f), s);
+    },
+    skill = (name, more = '') =>
+      `---\nname: ${name}\ndescription: Does ${name}. And more.\n${more}---\nBody of ${name}, see $\{CLAUDE_PLUGIN_ROOT}/x.md`,
+    box = '.claude/plugins/cache/shop/folder/1.0.0';
+  t.after(() => rm(home, { recursive: true, force: true }));
+  await put('.claude/skills/one/SKILL.md', skill('one'));
+  await put('.agents/skills/two/SKILL.md', skill('two'));
+  await symlink(path.join(home, '.agents/skills/two'), path.join(home, '.claude/skills/two-too'), 'junction');
+  await put('.cursor/skills/three/SKILL.md', skill('three'));
+  await put('.claude/skills/mine/SKILL.md', skill('mine', 'disable-model-invocation: true\n'));
+  await put(`${box}/skills/fold/SKILL.md`, skill('fold'));
+  await put(`${box}/.claude-plugin/plugin.json`, '{"name":"folder","commands":"./c"}');
+  await put(
+    '.claude/plugins/installed_plugins.json',
+    JSON.stringify({ plugins: { 'folder@shop': [{ installPath: path.join(home, box) }] } }),
+  );
+  let off = [];
+  const s = new Skills({ home, off: () => off }),
+    told = (who, full = true) => [...s.brief(who, full).matchAll(/^- ([\w-]+(?::[\w-]+)?)/gm)].map(m => m[1]);
+  await s.list();
+  assert.deepEqual(told('claude'), ['three']);
+  assert.deepEqual(told('codex'), ['folder:fold', 'one', 'three']);
+  assert.deepEqual(told('cursor'), ['folder:fold']);
+  assert.deepEqual(told('kimi'), ['folder:fold', 'one', 'three']);
+  assert.deepEqual(told('somebody'), ['folder:fold', 'one', 'three', 'two-too'].sort());
+  assert.deepEqual(told('claude', false).length, 4, 'without its own app around it, it sees none by itself');
+  off = ['one'];
+  assert.deepEqual(told('codex'), ['folder:fold', 'three']);
+  assert.match(await s.tool({ read: 'fold' }), /Body of fold, see .*1\.0\.0\/x\.md/);
+  assert.deepEqual(s.called('/folder:fold this and /mine'), ['folder:fold', 'mine']);
+  const v = (await s.view()).find(x => x.id === 'folder:fold');
+  assert.deepEqual([v.plugin, v.runs, v.dir, v.root], ['folder', true, undefined, undefined]);
+  s.all = Array.from({ length: 900 }, (_, i) => ({ id: `skill-${i}`, about: 'x'.repeat(300), at: [] }));
+  s.at = Date.now();
+  assert.ok(s.brief('kimi', true).length < 5100);
+  assert.match(s.brief('kimi', true), /and \d+ more \(find\)$/);
 });
 test('a long thread keeps a short record, and someone fresh gets that instead of everything', async t => {
   const h = await team(t);

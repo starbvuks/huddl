@@ -385,5 +385,7 @@ async function main() {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await main().catch(e => process.stdout.write(`${JSON.stringify({ error: String(e?.message ?? e) })}\n`));
+  // A long answer goes out in pieces, and whoever leaves before the last one is gone takes it along: hundreds of projects were lost like that.
+  await new Promise(done => process.stdout.write('', done));
   process.exit(0);
 }

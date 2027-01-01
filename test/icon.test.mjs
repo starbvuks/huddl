@@ -254,10 +254,10 @@ test('the Windows icon kept in the project is the new one', async () => {
   assert.ok(pixels(await readFile(path.join(ROOT, 'windows/icon.png'))).out.equals(render(CHOSEN, 256)));
 });
 
-test('the site serves the new icon as its logo and tab icon, and the big one keeps its live eyes', {
+test('the site serves the new icon as its logo and tab icon', {
   timeout: 30_000,
 }, async () => {
-  const { render, CHOSEN, LOOKS } = await import(pathToFileURL(TOOL)),
+  const { render, CHOSEN } = await import(pathToFileURL(TOOL)),
     { spawn } = await import('node:child_process'),
     net = await import('node:net');
   const port = await new Promise(yes => {
@@ -296,26 +296,6 @@ test('the site serves the new icon as its logo and tab icon, and the big one kee
     assert.equal(logos.length, 2, 'the logo is at the top and at the foot');
     for (const logo of logos)
       assert.ok((await picture(logo)).out.equals(render(CHOSEN, 128)), 'the logo beside the name is the new icon');
-    // The big one at the close: the picture has no eyes, the page draws them so they can follow the pointer and blink.
-    const mascot = page.match(/id="mascot"[^>]*>\s*(<svg[\s\S]*?<\/svg>)/)[1],
-      art = await picture(mascot.match(/<image href="([^"]+)"/)[1]);
-    assert.ok(
-      art.out.equals(render(CHOSEN, 228, { bleed: true, eyes: false })),
-      'its picture fills the tile and leaves the eyes out',
-    );
-    const pairs = [...mascot.matchAll(/<g class="eyes" fill="([^"]+)">((?:<ellipse[^>]*>)+)<\/g>/g)];
-    assert.equal(pairs.length, 2, 'two pairs of eyes are drawn by the page');
-    for (const [, fill, both] of pairs) {
-      assert.equal(
-        fill.toLowerCase(),
-        '#' + LOOKS[CHOSEN].eye.map(c => c.toString(16).padStart(2, '0')).join(''),
-        'both figures are dark now, so both pairs of eyes are light, in the colour the icon gives them',
-      );
-      for (const [, cx, cy] of both.matchAll(/cx="([\d.]+)" cy="([\d.]+)"/g)) {
-        const o = (Math.floor((cy / 824) * 228) * 228 + Math.floor((cx / 824) * 228)) * 4;
-        assert.ok(art.out[o] < 30 && art.out[o + 1] < 30, `the eye at ${cx}, ${cy} sits on a dark figure`);
-      }
-    }
   } finally {
     server.kill();
   }

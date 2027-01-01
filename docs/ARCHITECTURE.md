@@ -46,13 +46,14 @@ There is no database. When Huddl starts, it reads each file from the top and app
 | `src/frames.mjs`, `src/shown.mjs`, `src/mirror.mjs`, `src/eyes.mjs` | How things look: pictures of the project's screens, which of them belong to which message, the way a page takes into the preview, and what a model is told about a page. |
 | `src/crews.mjs`, `src/copies.mjs`, `src/build.mjs` | Work rooms, a Git worktree for each piece of work, and the one version of a project it all comes together in. |
 | `src/notes.mjs`, `src/story.mjs`, `src/memory.mjs`, `src/recall.mjs`, `src/wisdom.mjs` | What is remembered: in a thread, across threads, and about a project. |
+| `src/sessions.mjs`, `src/bringin.mjs`, `src/brought.mjs` | Conversations from Claude Code, Codex and T3 Code: finding and reading them (never writing), letting their agent go on in a copy, and what they are in a thread |
 | `src/counts.mjs`, `src/spend.mjs`, `src/usage.mjs`, `src/budgets.mjs` | What is used. `counts` puts what each provider reports into the same words; `spend` keeps one line of numbers for every finished turn in `spend/<month>.jsonl` and adds them up for the Usage page (`public/spend.js`, loaded when it is opened); `usage` reads the limits of the plans, `budgets` stops at the line you set. What a provider does not report is left out, never guessed. |
 | `src/devices.mjs`, `src/devices/` | Simulators, emulators and phones: `ios` and `android` are the two ways to talk to one, `helper` is what reads a simulator's picture, `parts` fetches that the first time, `tool` is what models use. Shown by `public/device.js`. |
 | `src/platform.mjs` | What differs between macOS, Windows and Linux. |
 | `public/` | The page. `core.js` has the shared state `S` and the small parts everything uses; `app.js` starts it, keeps the message box and listens to events. The other files are one part of the window each, with a style file where they need one. |
 | `visual/` | Builds the libraries for the page into `public/vendor/`. |
 | `mac/`, `windows/` | The two apps: a window around the same page. On Windows the app also starts the server. |
-| `site/` | The website. Not part of the app. |
+| `site/` | The website. Not part of the app, but it runs a copy of it: `npm run site` builds the editor files, puts `public/` and the made-up project in `site/live/` together as `site/app/` (not in Git) and serves the site. Put `site/app/` online with the rest. |
 | `test/` | One file for each part, run with `node --test`. |
 
 ## The desk
@@ -63,7 +64,7 @@ Both become an act (`steps.mjs`): what it is, what it touches, and which warning
 
 ## Work
 
-A message that asks for work gets jobs. Each job has one owner. In a Git project each owner works in a worktree of their own (`copies.mjs`), and what is finished is brought into one place and tried there (`build.mjs`). `drive.mjs` keeps a team going until the result is in your hands, `further.mjs` offers one step more. Whole builds and test runs take turns, so that several at once do not stop the computer (`turns.mjs`).
+A message that asks for work gets jobs. Each job has one owner. In a Git project each owner works in a worktree of their own (`copies.mjs`), and what is finished is brought into one place and tried there (`build.mjs`). `drive.mjs` keeps a team going until the result is in your hands, `further.mjs` offers one step more. Whole builds and test runs take turns, so that several at once do not stop the computer (`turns.mjs`); while the processor and the memory have room, more of them run at once (`pulse.mjs`).
 
 ## Rules that hold everywhere
 

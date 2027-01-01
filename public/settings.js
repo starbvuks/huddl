@@ -2,7 +2,6 @@
 import { loader, S, $, esc, ui, setHtml, api, note, menu, ago } from './core.js';
 import { SECTIONS, startPrefs, results, point } from './prefs.js';
 import { alone } from './comfort.js';
-import { connections } from './setup.js';
 import { profile } from './you.js';
 import { apps } from './links.js';
 // A page without a drawing of its own yet, like 'you', is left out until SECTIONS has it.
@@ -43,7 +42,7 @@ const PAGES = Object.assign(SECTIONS, {
   memory: () =>
     `<h2>Memory</h2><p class="lede">A short list that every new thread starts with. They add what is worth knowing next time, and you can change or remove any of it. Everything else stays with its thread or project, below.</p><form id="memAdd" class="addline"><input class="field" maxlength="400" placeholder="Something they should always know" autocomplete="off" aria-label="Something they should always know"><button class="btn main">Add</button></form><div id="memList">${memories()}</div><h3>What they noted</h3><p class="lede">Small notes taken as a thread grows, so nothing important is lost when it gets long. Each turn brings only the ones that matter. Threads about the same project share them, other threads never see them.</p><div id="noteList">${noted()}</div><h3>What they learned by doing</h3><p class="lede">Picked up from what really happened in each project: what works, what went wrong and who is good at what. They start every new job there with it.</p><div id="learnList">${learned()}</div>`,
   skills: () =>
-    `<h2>Skills</h2><p class="lede">Know-how found on this Mac for Claude, Codex, Cursor and others. Everyone in a thread can use the ones that are on, whichever model they are.</p><label class="find skillfind">${ui.search}<input id="skillFind" placeholder="Find a skill" autocomplete="off" spellcheck="false" value="${esc(want)}" aria-label="Find a skill"></label><div id="skillList">${skillRows()}</div>`,
+    `<h2>Skills</h2><p class="lede">Know-how found on this computer for Claude, Codex, Cursor and others, also in their plugins. Everyone in a thread can use the ones that are on, whichever model they are. They open one by themselves when it fits.</p><label class="find skillfind">${ui.search}<input id="skillFind" placeholder="Find a skill" autocomplete="off" spellcheck="false" value="${esc(want)}" aria-label="Find a skill"></label><div id="skillList">${skillRows()}</div>`,
   apps: () =>
     `<h2>Apps</h2><p class="lede">Connect an app once and everyone can use it, whichever model they are. Its sign-in stays encrypted on this computer.</p><div id="apps"></div>`,
   link: () =>
@@ -225,7 +224,7 @@ const skillRows = () => {
     on = know.filter(k => k.on).length,
     all = l.length && l.every(k => k.on);
   return know.length
-    ? `<div class="skillbar"><span class="grow">${on} of ${know.length} on</span>${l.length ? `<button class="btn sm" data-all="${!all}">${all ? 'Turn off' : 'Turn on'} ${want ? `these ${l.length}` : 'all'}</button>` : ''}</div>${l.length ? card(...l.slice(0, 200).map(k => row(esc(k.name), `<span class="clip">${esc(k.about)}</span>`, `<button class="switch" role="switch" aria-checked="${k.on}" aria-label="${esc(k.name)}" data-skill="${esc(k.id)}"><i class="sw"></i></button>`))) : '<p class="quiet pad">Nothing by that name.</p>'}`
+    ? `<div class="skillbar"><span class="grow">${on} of ${know.length} on</span>${l.length ? `<button class="btn sm" data-all="${!all}">${all ? 'Turn off' : 'Turn on'} ${want ? `these ${l.length}` : 'all'}</button>` : ''}</div>${l.length ? card(...l.slice(0, 200).map(k => row(esc(k.name), `<span class="clip">${k.plugin ? `From the plugin ${esc(k.plugin)}. ` : ''}${esc(k.about)}</span>`, `<button class="switch" role="switch" aria-checked="${k.on}" aria-label="${esc(k.name)}" data-skill="${esc(k.id)}"><i class="sw"></i></button>`))) : '<p class="quiet pad">Nothing by that name.</p>'}${know.some(k => k.runs) ? '<p class="quiet pad">Hooks and commands of a plugin stay with the app it was made for.</p>' : ''}`
     : `<div class="empty">${ui.zap}<b>No skills on this Mac</b><p>Skills you add for Claude Code or Codex show up here by themselves.</p></div>`;
 };
 const showFacts = () => {
@@ -330,7 +329,7 @@ function draw() {
       e => note(e.message),
     );
   }
-  if (page === 'link') connections($('links'));
+  if (page === 'link') import('./setup.js').then(m => $('links')?.isConnected && m.connections($('links')));
   if (page === 'apps') apps($('apps'));
   if (page === 'memory') {
     loadNotes();

@@ -150,6 +150,32 @@ test('done is what Huddl has seen work: without a proof it asks once, a proof th
   assert.match(await readFile(path.join(h.root, 'price.mjs'), 'utf8'), /7/);
   await until(() => existsSync(path.join(h.root, 'shown.txt')));
 });
+test('the ground committed straight into the project is there at once, and waits for nobody to sign it off', async t => {
+  const h = await project(t, { turn: busy }),
+    give = (role, title, after = []) => ({ title, words: 'All of it.', of: '', after, role, all: 'Menu; Cart' });
+  h.work.give(h.main, h.main.add('user', 'All of it.'), [
+    { ...give('ground', 'The ground'), for: h.me('ann') },
+    give('share', 'Menu', [1]),
+    give('walk', 'Tried like a user: Menu', [2]),
+  ]);
+  const of = role => h.main.jobs.find(j => j.role === role),
+    id = j => h.main.meta.seats.find(s => h.me(s.id) === j.by).id;
+  await until(() => of('ground').copy);
+  await writeFile(path.join(h.root, 'ground.mjs'), 'export const ground = 1;\n');
+  git(h.root, 'add', '-A');
+  git(h.root, 'commit', '-qm', 'Lay the ground');
+  await h.do(id(of('ground')), { action: 'done', id: of('ground').id, result: 'The ground is there and starts.' });
+  assert.equal(of('ground').state, 'done');
+  await until(() => of('share').copy);
+  await h.change(id(of('share')), 'menu.mjs', 'export const menu = 1;\n', 'Menu');
+  const proof = says('menu.mjs', 'm.menu === 1');
+  await h.do(id(of('share')), { action: 'done', id: of('share').id, result: 'The menu is there.', proof });
+  assert.equal(of('share').state, 'done');
+  await until(() => of('walk').copy);
+  await h.do(id(of('walk')), { action: 'done', id: of('walk').id, result: 'Went through it, all of it is right.' });
+  assert.equal(of('walk').state, 'done');
+  assert.equal(of('walk').read, undefined, 'nothing was changed, so there is nothing to read');
+});
 test('what worked once is tried again: a change that would break it does not come in', async t => {
   const h = await project(t, { turn: busy }),
     p1 = says('price.mjs', 'm.price === 7');
@@ -397,7 +423,8 @@ test('whole builds take turns, and what only mentions one does not', async () =>
     'npm test -- --watch',
   ])
     assert.ok(!heavy(c), c);
-  const q = new Turns({ most: 2, load: () => 0 }),
+  const calm = { busy: () => 0, tight: () => 0 },
+    q = new Turns({ most: 2, now: calm }),
     a = await q.take(),
     b = await q.take();
   let third = false,
@@ -416,7 +443,9 @@ test('whole builds take turns, and what only mentions one does not', async () =>
   (await c)();
   b();
   assert.equal(q.on.size, 0);
-  assert.equal(new Turns({ most: 1, load: () => 9 }).room(), 1);
+  const full = { busy: () => 1, tight: () => 0 };
+  assert.equal(new Turns({ most: 1, now: full }).room(), 1);
+  assert.equal(new Turns({ most: 3, now: full }).room(), 2);
 });
 test('separate things in one message go to separate people at once, each from beginning to end, and what corrects one reaches whoever makes it', async t => {
   const seen = [],
@@ -977,8 +1006,9 @@ test('what somebody beside the maker finds is said to them while they work, and 
 
 test('who starts several checks at once never waits for themselves, also not across the two lines', async () => {
   const both = { has: new Map(), lines: [] },
-    q = new Turns({ most: 2, load: () => 0, both }),
-    b = new Turns({ most: 1, load: () => 0, both }),
+    now = { busy: () => 0, tight: () => 0 },
+    q = new Turns({ most: 2, both, now }),
+    b = new Turns({ most: 1, both, now }),
     in_ = [],
     go = (l, who, n) =>
       l

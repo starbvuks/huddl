@@ -2,6 +2,7 @@
 // - Several in a row are heard as one: somebody put onto five people opens five times in one go, not in five turns.
 // - Nobody is interrupted. Whoever is at work hears it while they go on, or right after what they are saying.
 // - It lasts. Whoever was moved hears from then on, without being woken and without asking, when the other one finishes something or gets stuck.
+import { spoke } from './brought.mjs';
 export const GATHER_MS = 2500,
   MOST = 24;
 const short = (s, n) => {
@@ -94,7 +95,7 @@ export function word(rooms, top, a, list) {
     const m = p.r?.messages.findLast(m => m.from === p.s?.id);
     return `- ${p.seat.name} (${p.seat.model}${p.seat.about ? `; ${short(p.seat.about, 200)}` : ''}) ${doing(rooms, top, p)}.${m ? ` Said last, #${m.n}: "${short(m.text, 220)}"` : ''}${p.r && p.r !== me.r ? ` They are in "${p.r.meta.title}": reach them with the tool rooms, action send with their name, or go there if it takes longer.` : !p.r ? ' The user has muted them, so they hear you but do not answer.' : ''}`;
   };
-  const asked = top.messages.findLast(m => m.from === 'user'),
+  const asked = top.messages.findLast(spoke),
     before = links(top)
       .filter(l => l.a === a && !list.includes(l.b))
       .map(l => at(rooms, top, l.b)?.seat.name)

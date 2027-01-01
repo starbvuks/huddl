@@ -80,6 +80,11 @@ const FROM = {
       ['', 'Huddl decides', 'Whoever is best at it and has time'],
       ...S.settings.lineup.map(s => [s.id, s.name]),
     ],
+    designer: () => [['', 'Huddl decides', 'Whoever has the best eye'], ...S.settings.lineup.map(s => [s.id, s.name])],
+    't.designer': () => [
+      ['', 'Huddl decides', 'Whoever has the best eye'],
+      ...(S.cur?.seats ?? []).map(s => [soulOf(S.cur, s), s.name]),
+    ],
     't.builder': () => [
       ['', 'Huddl decides', 'Whoever is best at it and has time'],
       ...(S.cur?.seats ?? []).map(s => [soulOf(S.cur, s), s.name]),

@@ -1,6 +1,6 @@
 // Finding a project wherever it lies, and looking through the folders of a computer.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -308,4 +308,31 @@ describe('looking around', () => {
     assert.ok(l.some(x => x.projects?.some(p => p.path === path.join(home, 'dev/mono'))));
     assert.ok(l.at(-1).end);
   });
+});
+
+test('hundreds of projects arrive whole, also when whoever reads is slow', async t => {
+  const many = realpathSync(mkdtempSync(path.join(tmpdir(), 'many-')));
+  t.after(() => rmSync(many, { recursive: true, force: true }));
+  for (let i = 0; i < 900; i++) {
+    const at = path.join(many, 'code', `project-with-a-long-name-${i}`);
+    mkdirSync(at, { recursive: true });
+    writeFileSync(path.join(at, 'package.json'), '{}');
+  }
+  const c = spawn(process.execPath, ['src/find/walk.mjs', '{"known":[],"ms":30000}'], {
+    env: { ...process.env, HOME: many, USERPROFILE: many },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  let text = '';
+  c.stdout.setEncoding('utf8').on('data', d => {
+    text += d;
+  });
+  c.stdout.pause();
+  setTimeout(() => c.stdout.resume(), 1200);
+  await new Promise(done => c.once('close', done));
+  const paths = text
+    .trim()
+    .split('\n')
+    .flatMap(l => JSON.parse(l).projects ?? [])
+    .filter(x => x.path.startsWith(many));
+  assert.equal(paths.length, 900);
 });

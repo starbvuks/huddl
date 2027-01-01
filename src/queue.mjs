@@ -1,4 +1,5 @@
 // What the user lined up: it waits until the thread is through with the last thing they asked, then goes out by itself, one at a time and in order. Kept with the thread, so it also goes out with the window closed.
+import { spoke } from './brought.mjs';
 import { randomUUID } from 'node:crypto';
 const MOST = 20;
 export class Queue {
@@ -26,7 +27,7 @@ export class Queue {
   free(t) {
     if (t.moving || t.lead || t.work?.moving(t).length) return false;
     if (!t.active()) return true;
-    const at = t.messages.findLastIndex(m => m.from === 'user'),
+    const at = t.messages.findLastIndex(spoke),
       said = new Set(t.messages.slice(at + 1).map(m => m.from));
     return at >= 0 && t.heard().every(id => said.has(id));
   }

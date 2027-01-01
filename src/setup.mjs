@@ -5,7 +5,7 @@ import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { nextTone } from '../public/tones.js';
-import { HOME, WIN, end, has, refresh, run, start } from './platform.mjs';
+import { HOME, LINUX, WIN, end, has, refresh, run, start } from './platform.mjs';
 
 const GIT =
   "if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Say 'First, Git for Windows. Say yes if Windows asks.'; winget install --id Git.Git -e --source winget --accept-source-agreements --accept-package-agreements; Renew }";
@@ -104,8 +104,11 @@ Start-Sleep 3
 export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
 ${t.pick} && echo "Done. Go back to Huddl."
 `;
-export const script = (id, win = WIN, out = false) => {
-  const t = TOOLS[id];
+/** The folders the makers' installers use, for a window that was opened before they were on its path. */
+const PLACES =
+  '$HOME/.local/bin:$HOME/.kimi-code/bin:$HOME/.opencode/bin:$HOME/.grok/bin:$HOME/.kilo/bin:$HOME/.amp/bin';
+const NOW = 'Now sign in. Your browser opens, or this window tells you what to do.';
+export const script = (id, win = WIN, out = false, t = TOOLS[id]) => {
   if (out) return leaving(t, win);
   return win
     ? `$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
@@ -119,16 +122,16 @@ ${t.win}
 Renew
 }
 if (-not (Get-Command ${t.cmd} -ErrorAction SilentlyContinue)) { Say '${t.name} did not install. What went wrong is above. Close this window and try again in Huddl.'; Read-Host '  Press Enter to close'; exit 1 }
-Say 'Now sign in. Your browser opens, or this window tells you what to do.'
-${t.login}
+Say '${t.hint ?? NOW}'
+${t.tty ?? t.login}
 if ($LASTEXITCODE) { Say 'That did not finish. Close this window and try again in Huddl.'; Read-Host '  Press Enter to close'; exit 1 }
 Say 'Done. Go back to Huddl.'
 Start-Sleep 4
 `
     : `#!/bin/zsh -l
-command -v ${t.cmd} >/dev/null || { echo "Installing ${t.name}…"; ${t.mac}; export PATH="$HOME/.local/bin:$HOME/.kimi-code/bin:$HOME/.opencode/bin:$PATH"; }
-echo "Now sign in. Your browser opens, or this window tells you what to do."
-${t.login} && echo "Done. Go back to Huddl."
+command -v ${t.cmd} >/dev/null || { echo "Installing ${t.name}…"; ${t.mac}; export PATH="${PLACES}:$PATH"; }
+echo "${t.hint ?? NOW}"
+${t.tty ?? t.login} && echo "Done. Go back to Huddl."
 `;
 };
 
@@ -184,11 +187,18 @@ export const callName = (model, taken) => {
   if (at < 0) return words[0] === taken ? `${words[0]} 2` : words[0];
   return words.slice(at, at + 1 + +!!(words[at + 1] && own(words[at + 1]))).join(' ');
 };
+/** The terminals of Linux, and what each wants in front of a command. */
+const TERMINALS = [
+  ['x-terminal-emulator', '-e'],
+  ['gnome-terminal', '--'],
+  ['konsole', '-e'],
+  ['xterm', '-e'],
+];
 export class Setup {
   constructor(data, catalog, tools = TOOLS) {
     this.dir = path.join(data, 'setup');
     this.catalog = catalog;
-    this.tools = tools;
+    this.tools = { ...tools }; // and the agents this person has added (agents.mjs)
     this.way = {};
     this.good = {};
     this.was = {}; // how each stood when it last answered
@@ -198,7 +208,7 @@ export class Setup {
     if (WIN) await refresh();
     return Promise.all(
       Object.entries(this.tools).map(async ([id, t]) => {
-        const installed = has(t.cmd) && !this.lent(id),
+        const installed = this.here(t) && !this.lent(id),
           named = this.catalog()?.find(p => p.id === id),
           models = named?.models.length ?? 0;
         let ready = false,
@@ -209,7 +219,7 @@ export class Setup {
         else {
           if (installed)
             try {
-              ready = this.was[id] = await t.signed();
+              ready = this.was[id] = await t.signed(!!w && w.step !== 'failed');
             } catch (e) {
               sure = saidNo(e);
               ready = sure ? (this.was[id] = false) : !!this.was[id];
@@ -246,6 +256,7 @@ export class Setup {
               }
             : {}),
           optional: !!t.optional,
+          ...(t.agent ? { agent: true, own: !!t.own, note: t.note ?? '', renewable: !t.own } : {}),
           installed,
           ready,
           models,
@@ -254,6 +265,19 @@ export class Setup {
         };
       }),
     );
+  }
+  /** @param {any} t */
+  here(t) {
+    return t.here ? t.here() : has(t.cmd);
+  }
+  /** An agent somebody added stands among the others from now on, and one they took out does not. */
+  add(id, tool, was = false) {
+    this.tools[id] = tool;
+    this.was[id] = was;
+  }
+  drop(id) {
+    this.cancel(id);
+    for (const l of [this.tools, this.good, this.was, this.out]) delete l[id];
   }
   // The whole way inside Huddl: install if it is missing, then the maker's own sign-in, which opens the browser by itself. Nothing it prints is kept, and only the page and the code to type are shown.
   // Something else needs this tool: it is put on this computer without a sign-in of its own.
@@ -301,7 +325,7 @@ export class Setup {
     delete this.good[id];
     const t = this.tools[id],
       w = {
-        step: anew || !has(t.cmd) ? 'installing' : leave ? 'signout' : 'signin',
+        step: (anew || !this.here(t)) && !t.own ? 'installing' : leave ? 'signout' : 'signin',
         since: Date.now(),
       };
     this.way[id] = w;
@@ -332,8 +356,9 @@ export class Setup {
           ? step('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `${WINSET}${t.win}`], {})
           : step('/bin/bash', ['-c', `set -o pipefail; ${t.mac}`], {}));
         await refresh();
-        if (!has(t.cmd)) throw new Error(`${t.name} did not install`);
+        if (!this.here(t)) throw new Error(`${t.name} did not install`);
         if (this.way[id] !== w) return;
+        if (w.renews) t.fresh?.();
       }
       if (w.step === 'signout') {
         const [cmd, ...args] = t.out.split(' ');
@@ -342,7 +367,7 @@ export class Setup {
         w.step = 'signin';
         w.since = Date.now();
       }
-      if (WIN && (await run(t.cmd, ['--version'], { timeout: 20_000 }).catch(e => e)).code === NO_FILES) {
+      if (WIN && !t.agent && (await run(t.cmd, ['--version'], { timeout: 20_000 }).catch(e => e)).code === NO_FILES) {
         w.step = 'installing';
         await step('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', FILES], {}).catch(() => {
           throw new Error(
@@ -352,7 +377,12 @@ export class Setup {
         if (this.way[id] !== w) return;
       }
       if (t.free || ((await t.signed().catch(() => false)) && !w.again)) return;
+      if (this.way[id] !== w) return;
       w.step = 'signin';
+      w.since = Date.now();
+      if (t.signIn) return void (await t.signIn(out => Object.assign(w, askedIn(clean(out)))));
+      // Some ask things that need a window to answer in.
+      if (!t.login) return void (await this.inWindow(id));
       const signIn = line => {
         const [cmd, ...args] = line.split(' ');
         return step(cmd, args, { type: true, hear: out => Object.assign(w, askedIn(out)) });
@@ -376,6 +406,17 @@ export class Setup {
         throw first ? new Error(`${first}. A code did not work either: ${e.message}`) : e;
       });
     })()
+      .then(async () => {
+        // An agent is started again to see whether that worked. A sign-in that ended well and changed nothing is told as what it is.
+        t.fresh?.();
+        if (!t.agent || w.step !== 'signin' || this.way[id] !== w) return;
+        for (let i = 0; i < 8; i++) {
+          const is = await t.signed(true).catch(() => null);
+          if (is || this.way[id] !== w) return;
+          if (is === false && i > 1) break;
+        }
+        throw new Error(`${t.name} still says that nobody is signed in`);
+      })
       .then(
         () => {
           w.step = 'done';
@@ -440,18 +481,24 @@ export class Setup {
     const t = this.known(id);
     if (out && !t.pick) throw new Error('That does not need a window.');
     this.cancel(id);
+    if (!t.tty && !t.login && !out)
+      throw new Error(`${t.name} has no sign-in that Huddl knows of. Sign in to it yourself, then try again.`);
     const known = t.free || out || (await t.signed().catch(() => false));
     if (!known) this.way[id] = { step: 'window', since: Date.now() };
     await mkdir(this.dir, { recursive: true });
     const file = path.join(this.dir, `${id}.${WIN ? 'ps1' : 'command'}`);
-    await writeFile(file, `${WIN ? '\ufeff' : ''}${script(id, WIN, out)}`, { mode: 0o700 });
+    await writeFile(file, `${WIN ? '\ufeff' : ''}${script(id, WIN, out, t)}`, { mode: 0o700 });
     if (WIN)
       spawn(`start "Huddl" powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${file}"`, {
         shell: true,
         windowsHide: true,
         stdio: 'ignore',
       }).on('error', () => {});
-    else spawn('open', [file], { stdio: 'ignore' }).on('error', () => {});
+    else if (LINUX) {
+      const [cmd, ...args] = TERMINALS.find(([c]) => has(c)) ?? [];
+      if (!cmd) throw new Error(`Open a terminal and type: ${t.tty ?? t.login}`);
+      spawn(cmd, [...args, '/bin/bash', file], { stdio: 'ignore', windowsHide: true }).on('error', () => {});
+    } else spawn('open', [file], { stdio: 'ignore' }).on('error', () => {});
   }
   // Who is in the first room: the usual four where they are connected. Alone would be no conversation, so one provider brings two of its models.
   // own: the providers with a key of the person's own, who bring the model their key was tried with.
@@ -490,6 +537,13 @@ export class Setup {
         fast: false,
       });
     }
+    // An agent somebody added sits down too.
+    for (const { id, name } of catalog)
+      if (seats.length < 6 && ready.has(id) && !Object.hasOwn(TOOLS, id) && !seats.some(s => s.provider === id)) {
+        const m = models(id)[0];
+        if (m && !own.some(k => k.id === id))
+          seats.push({ id, name: name ?? id, provider: id, model: m.id, effort: effort(m), fast: false });
+      }
     if (seats.length === 1) {
       const [a] = seats,
         m = models(a.provider).find(m => m.id !== a.model);

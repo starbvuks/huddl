@@ -314,3 +314,11 @@ test('what providers say when nothing is left, and what is something else', () =
   assert.equal(back('usage limit reached|1791234000'), 1791234000000);
   assert.equal(back(GO), null);
 });
+
+test('OpenCode says it in its own way', () => {
+  const said =
+      'Internal error: OpenCode Go is active. Switch to an OpenCode Go model to keep going. Try again in 74 minutes.',
+    now = Date.parse('2027-01-01T08:50:00Z');
+  assert.ok(ranOut(said));
+  assert.equal(saidBack(said, now), now + 74 * 60_000);
+});

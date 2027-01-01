@@ -46,7 +46,7 @@ process.stdin.on('data', d => {
 );
 chmodSync(path.join(bin, 'opencode'), 0o755);
 process.env.PATH = `${bin}${path.delimiter}${process.env.PATH}`;
-const { Providers } = await import('../src/providers.mjs');
+const { Providers, hiccup } = await import('../src/providers.mjs');
 mkdirSync(path.join(dir, 'room'));
 const all = new Providers(path.join(dir, 'room')),
   agent = () =>
@@ -84,6 +84,18 @@ test('it ends when nobody talks, and two of them go on where each was', { skip: 
   assert.equal(await a.rpc.rest(), true);
   assert.equal(await talk(a, 'three'), 'one two three');
 });
+test('it knows what it was told about the room, and hears it again once after an update', { skip: WIN }, async () => {
+  const a = agent();
+  await talk(a, 'one');
+  assert.equal(a.told, 'Be brief.');
+  a.brief = 'Be briefer.';
+  await talk(a, 'two');
+  assert.equal(a.told, 'Be brief.');
+  a.anew = true;
+  assert.equal(await talk(a, 'three'), 'one two three');
+  assert.equal(a.told, 'Be briefer.');
+  assert.equal(a.anew, false);
+});
 test('it does not end in the middle of an answer', { skip: WIN }, async () => {
   const a = agent(),
     going = talk(a, 'slow');
@@ -112,4 +124,29 @@ test('it stays while something a model started in there is running', { skip: WIN
   await talk(a, 'run');
   assert.equal(await a.rpc.rest(), false);
   assert.ok(a.rpc.child);
+});
+
+// Cursor says its servers stumbled as if that were the answer, and ends well.
+writeFileSync(
+  path.join(bin, 'cursor-agent'),
+  `#!${process.execPath}
+const a = process.argv, back = a[a.indexOf('--resume') + 1], was = a.includes('--resume');
+let t = '';
+process.stdin.on('data', d => (t += d)).on('end', () => {
+  const session_id = was ? back : 'c' + process.pid, text = t.endsWith('stumble') ? 'Error: RetriableError: [resource_exhausted] Error' : (was ? 'still ' : 'new ') + session_id;
+  const say = o => process.stdout.write(JSON.stringify({ session_id, ...o }) + '\\n');
+  say({ type: 'assistant', timestamp_ms: 1, message: { content: [{ type: 'text', text }] } });
+  say({ type: 'result', subtype: 'success', is_error: false, result: text });
+});
+`,
+);
+chmodSync(path.join(bin, 'cursor-agent'), 0o755);
+test('a stumble of the servers is no answer, and the conversation is still there', { skip: WIN }, async () => {
+  const a = all.agent({ provider: 'cursor', model: 'x', effort: '', full: true, folder: dir }, 'Be brief.');
+  const first = (await talk(a, 'one')).split(' ').pop();
+  await assert.rejects(talk(a, 'stumble'), /resource_exhausted/);
+  assert.equal(await talk(a, 'two'), `still ${first}`);
+  for (let i = 0; i < 3; i++) await assert.rejects(talk(a, 'stumble'), /resource_exhausted/);
+  assert.equal(a.fresh, true, 'when it does not pass, the next try starts anew');
+  assert.equal(hiccup('The log said "Error: RetriableError: [resource_exhausted] Error", so I fixed the retry.'), null);
 });

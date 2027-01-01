@@ -9,7 +9,7 @@ import { branchOff, catchUp, sideChat } from '../app/threads.mjs';
 import { emoji } from '../post.mjs';
 import { MOST_PEOPLE } from '../../public/tones.js';
 import { connect, part } from '../together.mjs';
-import { plainly } from './post.mjs';
+import { hasBringin, plainly } from './post.mjs';
 
 /** @typedef {import('./get.mjs').Ask} Ask */
 
@@ -118,6 +118,9 @@ export const POST_THREAD = {
     if (!String(b.text ?? '').trim() && !m.files?.length) return end(400, 'Say something first.');
     return json(await sayAgain(app, t, m, b));
   },
+  bringin: plainly(async ({ app, t, b, json, end }) =>
+    hasBringin(t) ? json(await app.bringin.bring(t, b.key)) : end(404, 'Not found'),
+  ),
   // Carrying on somewhere else from a message.
   branch: async ({ app, t, b, json, end }) => {
     const at = t.messages.find(m => m.n === b.n);

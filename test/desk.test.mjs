@@ -1,14 +1,18 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 // The gate: nothing a model asks for happens before the user says yes, and everything is kept.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { Build } from '../src/build.mjs';
 import { Desk } from '../src/desk.mjs';
 import { holds, sharesDoor } from '../src/holders.mjs';
 import { redact } from '../src/redact.mjs';
 import { reach, risks } from '../src/risks.mjs';
+import { down } from '../src/stays.mjs';
 import { roomTools } from '../src/toolbox.mjs';
 import { Thread } from '../src/thread.mjs';
 
@@ -434,4 +438,66 @@ test('two who come through one door each keep their own name, and a helper has n
   const { tools } = (await x.d.serve(bob.split('/').pop(), { id: 1, method: 'tools/list' })).body.result;
   assert.equal(new Set(tools.map(y => y.name)).size, tools.length);
   assert.ok(tools.some(y => y.name === 'run_command'));
+});
+test('a server behind the version the user opens is started once, made new after each change, and holds nothing up', {
+  skip: WIN && 'the shell is another one there',
+}, async t => {
+  const { d, room, dir } = await desk(t),
+    root = path.join(dir, 'shop'),
+    git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim(),
+    at = await new Promise(r => {
+      const s = createServer().listen(0, '127.0.0.1', () => {
+        const { port } = s.address();
+        s.close(() => r(port));
+      });
+    }),
+    url = `http://127.0.0.1:${at}/`,
+    change = async n => {
+      await writeFile(
+        path.join(root, 'serve.mjs'),
+        `import http from 'node:http';\nhttp.createServer((_, r) => r.end('${n}')).listen(${at}, '127.0.0.1');\n`,
+      );
+      git('add', '-A');
+      git('commit', '-qm', `Version ${n}`);
+    };
+  await mkdir(root);
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 'a@b.c');
+  git('config', 'user.name', 'a');
+  await change('one');
+  room.edit({ hands: true, access: 'yolo' });
+  const build = new Build({
+      dir: path.join(dir, 'builds'),
+      run: (th, by, q) => d.prove(th, by, q),
+      peek: async () => null,
+    }),
+    b = await build.live(root, { url, refresh: 'node serve.mjs' }),
+    stuck = [];
+  t.after(() => down(b.up));
+  for (const n of ['one', 'two']) {
+    if (n === 'two') await change(n);
+    await build.landed(
+      room,
+      'ann',
+      { root, commit: git('rev-parse', '--short', 'HEAD'), title: n, files: ['serve.mjs'] },
+      e => stuck.push(e.out),
+    );
+    assert.equal(await (await fetch(url)).text(), n);
+  }
+  // Somebody tries something on that address for a moment: that is waited out, and nobody is called.
+  build.takenMs = 700;
+  await down(b.up);
+  const other = createServer(c => c.end('HTTP/1.1 200 OK\r\ncontent-length: 5\r\n\r\nother'));
+  await new Promise(r => other.listen(at, '127.0.0.1', r));
+  setTimeout(() => other.close(), 1000);
+  await change('three');
+  await build.landed(
+    room,
+    'ann',
+    { root, commit: git('rev-parse', '--short', 'HEAD'), title: 'three', files: ['serve.mjs'] },
+    e => stuck.push(e.out),
+  );
+  assert.equal(await (await fetch(url)).text(), 'three');
+  assert.deepEqual(stuck, []);
+  assert.equal(b.shown.commit, git('rev-parse', '--short', 'HEAD'));
 });

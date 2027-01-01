@@ -150,6 +150,8 @@ test('a guest sees and does what they may in one thread, and nothing else exists
     '/api/memory',
     '/api/notes',
     '/api/skills',
+    '/api/links',
+    '/api/links/found',
     '/api/projects',
     '/api/me/0000000000000000.png',
     '/api/setup',

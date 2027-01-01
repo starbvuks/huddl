@@ -19,6 +19,8 @@ import {
   manFace,
   colorOf,
   linked,
+  mark,
+  brings,
   modelName,
   byNumber,
   links,
@@ -501,8 +503,17 @@ const liveEl = id =>
   $('live').querySelector(`[data-seat="${CSS.escape(id)}"]`) ??
   [...(takes?.children ?? [])].find(c => c.dataset.seat === id && c._live);
 let into = $('list');
+// A conversation from outside is one line (src/brought.mjs says what). Opening it is up to bring.js.
+const broughtIn = ({ n, text, brought: b }) =>
+  `<article class="msg brought" data-n="${n}"><button class="oldHead" data-do="brought" aria-expanded="false">${mark(b)}<span class="grow"><b>${esc(text)}</b><small>${esc(b.says)}</small></span>${ui['chevron-right']}</button><div class="oldIn" hidden></div></article>`;
 export function place(m, animate, past) {
   if (S.deck) return; // with several threads open, each pane draws its own
+  if (m.brought) {
+    takes = null;
+    const el = node(broughtIn(m));
+    into.append(el);
+    return el;
+  }
   const human = m.from === 'user',
     w = !human && !past && liveEl(m.from);
   let el;
@@ -716,7 +727,11 @@ export function drawLive(v) {
   body.hidden = at && !v.live && v.state !== 'error';
   if (v.state === 'error') {
     const own = S.keys?.have?.find(k => k.id === s.provider),
-      { says, fix } = troubleOf(v.error, own?.name ?? NAMES[s.provider] ?? s.name, !!own);
+      { says, fix } = troubleOf(
+        v.error,
+        own?.name ?? NAMES[s.provider] ?? S.catalog?.find(p => p.id === s.provider)?.name ?? s.name,
+        !!own,
+      );
     body.replaceChildren(
       node(
         `<div class="oops">${ui['circle-alert']}<span class="grow">${fix ? esc(says) : `${esc(s.name)} could not answer. ${esc(says)}`}</span>${fix ? `<button class="btn sm main" data-do="accounts">${fix}</button>` : ''}<button class="btn sm" data-do="retry" data-seat="${esc(v.id)}">Try again</button></div>`,
@@ -750,13 +765,23 @@ export const updateExtras = n => {
   if (el) setHtml(el, extras(m));
   if (el && m.from !== 'user') setHtml(el.parentElement.querySelector(':scope > .reps'), cards(m));
 };
+// Where a new thread begins: the project, and what there is of it already. One list, so there is one place to look.
+const opening = () => {
+  const { folder } = S.cur,
+    at = folder?.replace(/[\\/]+$/, '').match(/^(.*?)[\\/]?([^\\/]+)$/);
+  return `<div class="begin">${
+    folder
+      ? `<button class="bRow is" data-do="folder" data-tip="${esc(folder)}">${ui['folder-open']}<b class="cut">${esc(at?.[2] ?? folder)}</b><small class="cut">${esc(at?.[1] ?? '')}</small><span>Change</span></button>`
+      : `<div class="near"></div><button class="bRow" data-do="folder">${ui['folder-open']}<span class="cut">Open another project</span></button>`
+  }${brings() ? `<button class="bRow" data-do="bringIn">${ui.history}<span class="cut">Bring in a conversation</span><small class="cut">Claude Code, Codex, T3 Code</small></button>` : ''}</div>`;
+};
 export function hello() {
   if (S.deck) return;
   $('list').querySelector('.hello')?.remove();
   if (!S.cur.messages.length)
     $('list').prepend(
       node(
-        `<div class="hello"><div class="crowd">${S.cur.seats.map(s => face(s, 'big')).join('')}</div>${S.cur.dm ? `<h2>${esc(S.cur.seats[0].name)}</h2><p>Only the two of you see this. The others never hear of it.</p>` : `<h2>${S.cur.room ? 'Nobody has said anything here yet' : 'What are you thinking about?'}</h2><p>${S.cur.room ? esc(S.cur.room.purpose) : S.cur.seats.some(s => linked(s.provider)) ? 'Everyone hears it at the same moment.' : 'Nobody here is connected yet. Connect one AI account and you can start.'}</p>${S.side || S.cur.room ? '' : !S.cur.seats.some(s => linked(s.provider)) ? '<button class="btn main" data-do="accounts">Connect an AI account</button>' : `<button class="btn" data-do="folder">${ui['folder-open']}<span class="cut">${S.cur.folder ? esc(S.cur.folder) : 'Pick a project'}</span></button>${S.cur.folder ? '' : '<div class="near"></div>'}`}`}</div>`,
+        `<div class="hello"><div class="crowd">${S.cur.seats.map(s => face(s, 'big')).join('')}</div>${S.cur.dm ? `<h2>${esc(S.cur.seats[0].name)}</h2><p>Only the two of you see this. The others never hear of it.</p>` : `<h2>${S.cur.room ? 'Nobody has said anything here yet' : 'What are you thinking about?'}</h2><p>${S.cur.room ? esc(S.cur.room.purpose) : S.cur.seats.some(s => linked(s.provider)) ? 'Everyone hears it at the same moment.' : 'Nobody here is connected yet. Connect one AI account and you can start.'}</p>${S.side || S.cur.room ? '' : !S.cur.seats.some(s => linked(s.provider)) ? '<button class="btn main" data-do="accounts">Connect an AI account</button>' : opening()}`}</div>`,
       ),
     );
 }
@@ -849,6 +874,7 @@ export const stand = n => {
 };
 export const go = n => {
   if (S.deck) return S.deck.go(n);
+  if (!byNumber(n)) return void import('./bring.js').then(p => p.goOld(n, go));
   going = performance.now() + 900;
   scroll.stick = false;
   const i = S.cur.messages.findIndex(m => m.n === n);

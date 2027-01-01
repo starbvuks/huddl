@@ -2,6 +2,7 @@
 import { mkdir, readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { HOME } from './platform.mjs';
+import { plugins } from './plugins.mjs';
 const PLACES = [
     ['.claude/skills', 'Claude'],
     ['.agents/skills', 'Shared'],
@@ -9,7 +10,20 @@ const PLACES = [
     ['.cursor/skills', 'Cursor'],
     ['.kimi-code/skills', 'Kimi'],
     ['.config/opencode/skills', 'OpenCode'],
+    ['.grok/skills', 'Grok'],
+    ['.gemini/skills', 'Gemini'],
+    ['.copilot/skills', 'Copilot'],
   ],
+  // What each agent's own app shows it anyway, as seen with the real ones. Whoever is not here is told about all of them.
+  THEIRS = {
+    claude: ['.claude/skills', 'Claude Code'],
+    codex: ['.codex/skills', '.agents/skills', 'Codex'],
+    cursor: ['.claude/skills', '.agents/skills', '.codex/skills', '.cursor/skills'],
+    grok: ['.claude/skills', '.agents/skills', '.codex/skills', '.cursor/skills', '.grok/skills', 'Claude Code'],
+    kimi: ['.kimi-code/skills', '.agents/skills'],
+    opencode: ['.claude/skills', '.agents/skills', '.config/opencode/skills'],
+  },
+  BRIEF = 5000,
   KEEP_MS = 60_000,
   MAX = 60_000;
 const words = t =>
@@ -33,6 +47,7 @@ export function header(text) {
   }
   return out;
 }
+const short = (s, n) => (s.length <= n ? s : `${s.slice(0, n).replace(/\s+\S*$/, '')}…`);
 export class Skills {
   constructor({ home = HOME, off = () => [], own = null } = {}) {
     this.home = home;
@@ -43,35 +58,75 @@ export class Skills {
   }
   async list() {
     if (Date.now() - this.at < KEEP_MS) return this.all;
-    const by = new Map();
-    for (const [dir, tool] of [...(this.own ? [[this.own, 'Huddl']] : []), ...PLACES])
-      for (const name of await readdir(path.resolve(this.home, dir)).catch(() => [])) {
-        if (name.startsWith('.')) continue;
-        const at = path.resolve(this.home, dir, name),
-          old = by.get(name);
+    const by = new Map(),
+      dirs = new Map(),
+      add = async (id, at, tool, place, more = {}) => {
+        const dir = await realpath(at).catch(() => null),
+          old = by.get(id) ?? dirs.get(dir);
         if (old) {
           if (!old.for.includes(tool)) old.for.push(tool);
-          continue;
+          old.at.push(place);
+          return;
         }
-        const text = await readFile(path.join(at, 'SKILL.md'), 'utf8').catch(() => null);
-        if (text === null) continue;
-        const h = header(text);
-        by.set(name, {
-          id: name,
-          name: h.name || name,
-          about: (h.description || '').replace(/\s+/g, ' ').trim(),
-          dir: await realpath(at),
-          for: [tool],
-        });
-      }
+        const text = dir && (await readFile(path.join(at, 'SKILL.md'), 'utf8').catch(() => null));
+        if (!text) return;
+        const h = header(text),
+          s = {
+            id,
+            name: h.name || id,
+            about: (h.description || '').replace(/\s+/g, ' ').trim(),
+            dir,
+            for: [tool],
+            at: [place],
+            // Its author wants it used only when the user calls it.
+            ...(h['disable-model-invocation'] === 'true' ? { asked: true } : {}),
+            ...more,
+          };
+        by.set(id, s);
+        dirs.set(dir, s);
+      };
+    for (const [dir, tool] of [...(this.own ? [[this.own, 'Huddl']] : []), ...PLACES])
+      for (const name of await readdir(path.resolve(this.home, dir)).catch(() => []))
+        if (!name.startsWith('.')) await add(name, path.resolve(this.home, dir, name), tool, dir);
+    for (const p of await plugins(this.home).catch(() => []))
+      for (const at of p.skills)
+        await add(
+          `${p.name}:${path.basename(at) === path.basename(p.dir) ? p.name : path.basename(at)}`,
+          at,
+          p.tool,
+          p.tool,
+          {
+            plugin: p.name,
+            root: p.dir,
+            runs: p.runs,
+          },
+        );
     this.at = Date.now();
     return (this.all = [...by.values()].sort((a, b) => a.id.localeCompare(b.id)));
+  }
+  /**
+   * What somebody can use and does not see by themselves: names, and a line each while there is room for it.
+   * `full`: they run in their own app with everything it has. Goes by the list as it was last read.
+   */
+  brief(provider, full) {
+    if (Date.now() - this.at >= KEEP_MS) this.list().catch(() => {});
+    const off = new Set(this.off()),
+      own = (full && THEIRS[provider]) || [],
+      l = this.all.filter(s => !s.asked && !off.has(s.id) && !s.at.some(p => own.includes(p)));
+    for (const n of [110, 70, 45, 30]) {
+      const text = l.map(s => `- ${s.id}${s.about ? `: ${short(s.about, n)}` : ''}`).join('\n');
+      if (text.length <= BRIEF) return text;
+    }
+    const names = l.map(s => s.id);
+    let k = names.length;
+    while (names.slice(0, k).join(', ').length > BRIEF) k--;
+    return names.slice(0, k).join(', ') + (k < names.length ? ` and ${names.length - k} more (find)` : '');
   }
   // The skills a message calls by name, as in "/unslop the settings page". Goes by the list as it was last read.
   called(text) {
     const off = new Set(this.off()),
       ids = new Set(this.all.map(s => s.id));
-    return [...new Set([...String(text).matchAll(/(?:^|\s)\/([\w.-]*\w)/g)].map(m => m[1]))]
+    return [...new Set([...String(text).matchAll(/(?:^|\s)\/([\w.:-]*\w)/g)].map(m => m[1]))]
       .filter(id => ids.has(id) && !off.has(id))
       .slice(0, 6);
   }
@@ -81,7 +136,7 @@ export class Skills {
   }
   async view() {
     const off = new Set(this.off());
-    return (await this.list()).map(({ dir, ...s }) => ({ ...s, on: !off.has(s.id) }));
+    return (await this.list()).map(({ dir, root, at, ...s }) => ({ ...s, on: !off.has(s.id) }));
   }
   // Something one of them worked out, kept so that everyone can do it. Only Huddl's own folder is written to.
   async teach(a, who) {
@@ -113,7 +168,8 @@ export class Skills {
   async tool(a) {
     const all = await this.on();
     if (a.read) {
-      const s = all.find(s => s.id === a.read || s.name === a.read);
+      const q = String(a.read).replace(/^\//, ''),
+        s = all.find(s => s.id === q) ?? all.find(s => s.name === q || s.id.endsWith(`:${q}`));
       if (!s)
         throw new Error(
           `There is no skill called ${String(a.read).slice(0, 60)}, or the user turned it off. Look for one with find.`,
@@ -121,7 +177,11 @@ export class Skills {
       const file = await realpath(path.resolve(s.dir, String(a.file || 'SKILL.md'))).catch(() => null);
       if (!file?.startsWith(s.dir + path.sep)) throw new Error('That file is not part of the skill.');
       if ((await stat(file)).size > 400_000) throw new Error('That file is too big to read here.');
-      const text = await readFile(file, 'utf8'),
+      // Where Claude Code puts in a place of its own, everybody gets it.
+      const text = (await readFile(file, 'utf8')).replace(
+          /\$\{(CLAUDE_PLUGIN_ROOT|PLUGIN_ROOT|CLAUDE_SKILL_DIR)\}/g,
+          (all, k) => (k === 'CLAUDE_SKILL_DIR' ? s.dir : (s.root ?? all)),
+        ),
         more = a.file
           ? []
           : (await readdir(s.dir, { recursive: true, withFileTypes: true }))

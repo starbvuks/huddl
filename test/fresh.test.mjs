@@ -137,6 +137,7 @@ test('an engine that is only lent does not count as connected until the person a
 test('models are asked only of what is connected', async () => {
   const asked = [],
     p = {
+      added: new Map(),
       rpc: { codex: { ensure: async () => asked.push('codex'), quiet() {}, call: async () => ({ data: [] }) } },
       acpModels: async id => {
         asked.push(id);

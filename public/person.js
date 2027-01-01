@@ -1,9 +1,25 @@
 // The card of one person in the room: their name, colour, picture, model and role. The same card adds someone new.
-import { EFFORT, S, api, askFile, esc, face, mark, modelName, note, placePop, seat, show, shut, ui } from './core.js';
+import {
+  EFFORT,
+  S,
+  api,
+  askFile,
+  brings,
+  esc,
+  face,
+  mark,
+  modelName,
+  note,
+  placePop,
+  seat,
+  show,
+  shut,
+  ui,
+} from './core.js';
 import { tones, wireTones } from './hues.js';
 import { nextTone, paint } from './tones.js';
 import { iceItems, iceMenu, iceTip } from './ice.js';
-import { providerMark } from './icons.js';
+import { signOf } from './icons.js';
 import { ROLES, roleName, roleOf } from './roles.js';
 import { NAMES } from './usage.js';
 
@@ -37,6 +53,9 @@ function frameOf(person, color) {
     `<button class="srow rolerow" data-x="roles" aria-expanded="false"><b>Role</b><span class="grow"></span><span class="cut"></span>${ui['chevron-down']}</button>`,
     '<div class="roles" hidden><div class="rlist scroll" role="radiogroup" aria-label="Role"></div>',
     '<textarea id="sRole" class="field" rows="2" maxlength="400" placeholder="Or say it in your own words" aria-label="Role in your own words"></textarea></div>',
+    !person && brings()
+      ? `<button class="srow oldJoin" data-x="old"><b>Bring in a conversation</b><span class="grow"></span><span class="cut">With whoever had it</span>${ui['chevron-right']}</button>`
+      : '',
     `<div class="ends">${toRemove}${toIce}<span class="grow"></span><button class="btn" data-x="cancel">Cancel</button>`,
     `<button class="btn main" data-x="save">${person ? 'Save' : 'Add'}</button></div>`,
   ].join('');
@@ -52,7 +71,7 @@ const providersOf = s =>
   railOf(s)
     .map(
       p =>
-        `<button class="ib" data-p="${p.id}" aria-pressed="${p.id === s.provider}" data-tip="${esc(p.name)}" aria-label="${esc(p.name)}">${providerMark(p.id)}</button>`,
+        `<button class="ib" data-p="${p.id}" aria-pressed="${p.id === s.provider}" data-tip="${esc(p.name)}" aria-label="${esc(p.name)}">${signOf(p)}</button>`,
     )
     .join('') + iconButton('connect', 'Connect another', ui.plus);
 const modelsOf = (s, provider, query) =>
@@ -236,6 +255,10 @@ export function editSeat(at, id) {
     ice: () => {
       shut();
       iceMenu(at, s.id);
+    },
+    old: () => {
+      shut();
+      document.dispatchEvent(new CustomEvent('bringin', { detail: at }));
     },
     save,
   };

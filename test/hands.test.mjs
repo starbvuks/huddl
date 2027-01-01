@@ -93,7 +93,7 @@ test('a few builds at once, the rest wait their turn, quick checks do not', asyn
         return { ok: true };
       }
       most = Math.max(most, ++on);
-      await new Promise(r => setTimeout(r, 15));
+      await new Promise(r => setTimeout(r, 150));
       on--;
       return { ok: true };
     },

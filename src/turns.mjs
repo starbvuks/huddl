@@ -1,7 +1,9 @@
 // One computer, many hands. Whole builds and test runs take turns: three at once finish sooner than nine at once, and nothing else on the computer suffers.
+// Many of them use one core each, though. So while somebody waits and the processor has room, one more begins every two seconds, up to `top`.
 import { readFileSync, statSync } from 'node:fs';
-import { availableParallelism, homedir, loadavg } from 'node:os';
+import { availableParallelism, homedir } from 'node:os';
 import path from 'node:path';
+import { pulse } from './pulse.mjs';
 const HEAVY =
   /\b(?:vitest|jest|pytest|playwright|cypress|xcodebuild|tsc|webpack|gradlew?|mvn)\b|\bnode\s+(?:--?\S+\s+)*--test\b|\bswift\s+(?:build|test)\b|\bcargo\s+(?:build|test|check|clippy)\b|\bgo\s+(?:build|test|vet)\b|\b(?:next|vite|turbo|electron-builder)\s+build\b|\b(?:npm|pnpm|yarn|bun)(?:\.cmd|\.exe)?\s+(?:run\s+)?(?:-\S+\s+)*(?:test|build|typecheck|lint|check|e2e)\b|\bdocker\s+(?:compose\s+)?build\b|\bdotnet\s+(?:build|test|publish)\b|\bmsbuild\b/;
 const STAYS =
@@ -46,15 +48,21 @@ export function spelt(command, cwd) {
   });
   return [command, ...text].join('\n');
 }
+const ROOM = 0.75,
+  FULL = 0.95;
 export class Turns {
   constructor({
     most = Math.max(2, Math.round(availableParallelism() / 6)),
-    load = () => loadavg()[0] / availableParallelism(),
+    top = most,
+    now = pulse,
+    everyMs = 2000,
     longMs = 15 * 60_000,
     both = { has: new Map(), lines: [] },
   } = {}) {
     this.most = most;
-    this.load = load;
+    this.top = top;
+    this.now = now;
+    this.everyMs = everyMs;
     this.longMs = longMs;
     this.both = both;
     this.has = both.has;
@@ -62,9 +70,20 @@ export class Turns {
     this.line = [];
     both.lines.push(this);
   }
-  // When the computer is already far behind, one less at once. Never fewer than one.
+  // When the computer has nothing left, one less at once. Never fewer than one.
   room() {
-    return Math.max(1, this.most - (this.load() > 2 ? 1 : 0));
+    return Math.max(1, this.most - (this.now.busy() > FULL || this.now.tight() > 1 ? 1 : 0));
+  }
+  // Whoever still waits gets in one by one as long as there is room, so that what each of them takes is seen before the next begins.
+  more() {
+    if (this.clock || !this.line.length || this.on.size >= this.top) return;
+    this.clock = setTimeout(() => {
+      this.clock = null;
+      const tight = this.now.tight(),
+        top = tight > 1 ? 0 : tight ? Math.min(this.top, this.most + 2) : this.top;
+      this.next(this.on.size < top && this.now.busy() < ROOM);
+    }, this.everyMs);
+    this.clock.unref?.();
   }
   // Resolves with a function that gives the turn back. Nobody keeps one for good. Whoever has a turn, here or in the other line, gets in with everything else they start: some begin none of several commands before all of them may go, and would wait for themselves.
   take(gone = () => false, who = null) {
@@ -95,7 +114,7 @@ export class Turns {
     x.ok(back);
     if (x.who) for (const l of this.both.lines) if (l !== this && l.line.some(y => y.who === x.who)) l.next();
   }
-  next() {
+  next(extra = false) {
     this.line = this.line.filter(x => {
       if (!x.gone()) return true;
       x.ok(() => {});
@@ -107,7 +126,11 @@ export class Turns {
         this.let(this.line.splice(own, 1)[0], false);
         continue;
       }
-      if (!this.line.length || this.on.size >= this.room()) return;
+      if (!this.line.length) return;
+      if (this.on.size >= this.room()) {
+        if (!extra) return this.more();
+        extra = false;
+      }
       this.let(this.line.shift(), true);
     }
   }

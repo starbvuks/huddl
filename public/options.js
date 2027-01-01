@@ -91,6 +91,18 @@ const TALK = [
       words: 'builder lead owner agent',
     },
     {
+      k: 'designer',
+      kind: 'pick',
+      name: 'Who designs',
+      sub: 'One person owns how everything looks. The others build what is behind it',
+      def: '',
+      of: [],
+      ...plain,
+      keep: true,
+      check: v => typeof v === 'string' && /^[\w-]{0,60}$/.test(v),
+      words: 'designer look ui ux style owner agent',
+    },
+    {
       k: 'split',
       kind: 'switch',
       name: 'Use helpers',

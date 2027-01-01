@@ -1,5 +1,6 @@
 // The user says something: who takes it? Whoever is spoken to; whoever is building, when it changes what they build; one,
 // when one answer or something to make was asked for; otherwise everybody at once. Thread.say does what is decided here.
+import { spoke } from './brought.mjs';
 import {
   apart,
   asking,
@@ -42,7 +43,7 @@ export function spoken(t, text) {
 export function saysYes(t, text, { m, main, who }, told) {
   const past = m ? t.messages.slice(0, t.messages.indexOf(m)) : t.messages,
     from = past.at(-1)?.from,
-    ask = past.findLast(x => x.from === 'user');
+    ask = past.findLast(spoke);
   const could = !main && !who && !told.length && !t.lead && !t.meta.side && t.work && t.meta.folder && t.seat(from);
   return could && t.heard().includes(from) && ask?.lead && ask.takes?.includes(from) && nods(text) ? from : null;
 }

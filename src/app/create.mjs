@@ -4,9 +4,11 @@ import { Ahead } from '../ahead.mjs';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Air } from '../air.mjs';
+import { Bringin } from '../bringin.mjs';
 import { Budgets } from '../budgets.mjs';
 import { Build } from '../build.mjs';
 import { Canvas } from '../canvas.mjs';
+import { totalsOfClaude } from '../counts.mjs';
 import { Copies } from '../copies.mjs';
 import { Crews } from '../crews.mjs';
 import { Desk } from '../desk.mjs';
@@ -26,6 +28,8 @@ import { Keys } from '../keys.mjs';
 import { Later } from '../later.mjs';
 import { Lines } from '../lines.mjs';
 import { Links } from '../links.mjs';
+import { Found } from '../found.mjs';
+import { rootOf } from '../plugins.mjs';
 import { Live, stretch } from '../live.mjs';
 import { Made } from '../made.mjs';
 import { Me } from '../me.mjs';
@@ -42,6 +46,8 @@ import { Providers, keepBook, onPaid, steady } from '../providers.mjs';
 import { Queue } from '../queue.mjs';
 import { Recall } from '../recall.mjs';
 import { Rooms, soul } from '../rooms.mjs';
+import { Agents, toolOf } from '../agents.mjs';
+import { Sessions } from '../sessions.mjs';
 import { Setup } from '../setup.mjs';
 import { Shelf } from '../shelf.mjs';
 import { Shells } from '../shells.mjs';
@@ -82,6 +88,7 @@ const PROVIDER_NAMES = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', kim
  * The models:
  * @property {Providers} providers starts Claude, Codex, Cursor, Kimi and OpenCode and talks to them
  * @property {Setup} setup which of those are installed and signed in
+ * @property {Agents} agents the agents that speak ACP, as far as this person has added them
  * @property {Keys} keys providers the user added with an API key
  * @property {any} catalog the models each provider has, or null while that is being asked
  * @property {() => Promise<any>} loadCatalog
@@ -100,6 +107,7 @@ const PROVIDER_NAMES = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', kim
  * @property {Map<string, any>} threads every thread and room that is there, by id
  * @property {Rooms} rooms how threads, their rooms and private chats belong together
  * @property {Intake} intake what a message asks for, before anybody answers
+ * @property {Bringin} bringin conversations from Claude Code, Codex and T3 Code that go on here
  * @property {Queue} queue what the user lined up to say next
  * @property {Later} later what somebody comes back to by themselves
  * @property {Pins} pins
@@ -122,6 +130,7 @@ const PROVIDER_NAMES = { claude: 'Claude', codex: 'Codex', cursor: 'Cursor', kim
  * @property {Story} story a thread so far, in short
  * @property {Skills} skills
  * @property {Links} links the apps the user connected
+ * @property {Found} found those they set up for other tools
  *
  * What they make:
  * @property {Canvas} canvas
@@ -216,7 +225,25 @@ async function makeGround(app, { data }) {
     probe: id => providers.probe(id),
     engine: () => app.setup.need('opencode'),
   }).load();
-  app.settings = await new Settings({ store: app.store, keys: app.keys, emit }).load();
+  // The agents this person has added stand in the setup next to the tools Huddl knows from the start.
+  app.agents = new Agents({
+    data,
+    put: (id, agent) => {
+      providers.put(id, agent, app.agents.models(id));
+      app.setup.add(id, toolOf(id, agent, providers), app.agents.was(id));
+    },
+    drop: id => {
+      app.setup.drop(id);
+      providers.drop(id);
+    },
+  });
+  app.agents.load();
+  providers.onLost = id => {
+    app.agents.keep(id, { ok: false });
+    app.loadCatalog(true).catch(() => {});
+  };
+  providers.onModels = () => app.loadCatalog(true).catch(() => {});
+  app.settings = await new Settings({ store: app.store, keys: app.keys, agents: app.agents, emit }).load();
 
   // Only what this person has connected. A tool that is merely installed would show models nobody here can use.
   // afresh: one that is on its way may have begun before somebody signed in.
@@ -236,6 +263,7 @@ async function makeGround(app, { data }) {
           })
           .then(catalog => {
             app.catalog = catalog;
+            for (const p of catalog) if (!p.error) app.agents.keep(p.id, { ok: true, models: p.models });
             reseat(app);
             emit('catalog', { catalog });
             return catalog;
@@ -254,9 +282,15 @@ async function makeKnowledge(app, { data, port }) {
   app.pdf = new Pdf();
   app.shelf = new Shelf({ files, data });
   app.skills = new Skills({ own: path.join(data, 'skills'), off: () => app.settings.now.skillsOff ?? [] });
+  app.skills.list().catch(() => {}); // the first turn already goes by it
   app.memory = await new Memory(data).load();
   app.memory.told = () => app.emit('memory', { items: app.memory.items });
-  app.links = await new Links({ data, vault: app.vault, port, emit: app.emit, out: openPage }).load();
+  app.links = await new Links({ data, vault: app.vault, port, emit: app.emit, out: openPage, rootOf }).load();
+  app.found = new Found({
+    links: app.links,
+    port,
+    folders: () => [...threads.values()].map(t => t.meta.folder).filter(Boolean),
+  });
   app.story = new Story({ ask: (how, text, seat) => providers.ask(GOOD, how, text, seat) });
   app.intake = new Intake({
     ask: (how, text, seat) => providers.ask(GOOD, how, text, seat),
@@ -343,6 +377,7 @@ function makeWork(app, { data, port }) {
     skills,
     memory,
     shelf,
+    files,
     links,
     canvas: app.canvas,
     draws: () => has('codex'),
@@ -369,6 +404,13 @@ function makeWork(app, { data, port }) {
 }
 
 function makeTalk(app) {
+  app.bringin = new Bringin({
+    sessions: new Sessions(),
+    root: app.files.root,
+    catalog: () => app.catalog,
+    out: () => app.setup.out,
+    keep: (id, { cost, models }) => app.spend?.keep(id, totalsOfClaude({ modelUsage: models, total_cost_usd: cost })),
+  });
   app.queue = new Queue({ rooms: { threads: app.threads }, say: (t, b) => say(app, t, b) });
 }
 async function loadThreads(app) {
@@ -413,7 +455,7 @@ function makeMeters(app, { data }) {
     again: (id, ms) => usage.one(id, ms),
     rooms: app.rooms,
     ice: app.ice,
-    name: id => keys.view().have.find(x => x.id === id)?.name ?? PROVIDER_NAMES[id] ?? id,
+    name: id => keys.view().have.find(x => x.id === id)?.name ?? PROVIDER_NAMES[id] ?? app.setup.tools[id]?.name ?? id,
     tell,
   });
   const { budgets } = app;

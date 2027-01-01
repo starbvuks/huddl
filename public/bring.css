@@ -1,0 +1,98 @@
+/* The list of conversations to bring in, and an old conversation inside its entry in the chat. Loaded with bring.js. */
+.oldRow {
+  min-height: 46px;
+  padding-right: 10px;
+}
+.oldRow > svg {
+  font-size: 16px;
+}
+.oldFirst::before {
+  content: "“";
+  margin-left: 8px;
+}
+.oldFirst::after {
+  content: "”";
+}
+.oldGoing .flist {
+  pointer-events: none;
+  opacity: 0.5;
+}
+.oldList {
+  position: relative;
+  max-height: min(62vh, 640px);
+  padding: 14px 16px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+}
+.oldList:focus-visible {
+  outline: 2px solid var(--fill-3, var(--line));
+  outline-offset: -2px;
+}
+.oldMore {
+  display: block;
+  margin: 0 auto 14px;
+}
+.oldMore[hidden] {
+  display: none;
+}
+.oldTurn + .oldTurn {
+  margin-top: 22px;
+}
+.oldSaid {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-bottom: 10px;
+}
+.oldSaid > .body {
+  max-width: min(560px, 88%);
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: var(--fill-2);
+}
+.oldSaid.other {
+  align-items: flex-start;
+}
+.oldSaid small,
+.oldWhen {
+  color: var(--faint);
+  font-size: 12px;
+}
+.oldBack,
+.oldWay .body {
+  overflow-wrap: anywhere;
+}
+.oldWay summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
+  color: var(--faint);
+  font-size: 12.5px;
+  list-style: none;
+}
+.oldWay summary:hover {
+  color: var(--text);
+}
+.oldWay summary svg {
+  font-size: 12px;
+  transition: transform 0.15s;
+}
+.oldWay[open] summary svg {
+  transform: rotate(90deg);
+}
+.oldWay .body {
+  margin-bottom: 10px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+  color: var(--dim);
+}
+.oldHit > .oldSaid > .body {
+  box-shadow: 0 0 0 1px var(--dim);
+}
+@media (prefers-reduced-motion: reduce) {
+  .oldWay summary svg {
+    transition: none;
+  }
+}

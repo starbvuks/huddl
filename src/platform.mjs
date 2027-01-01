@@ -35,6 +35,24 @@ if (WIN && !process.env.GIT_CONFIG_COUNT)
     GIT_CONFIG_KEY_0: 'core.longpaths',
     GIT_CONFIG_VALUE_0: 'true',
   });
+// Behind a proxy, what models start would look for the room's tools out on the internet. They are on this computer.
+export const nearby = env => {
+  if (!['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY'].some(k => env[k] || env[k.toLowerCase()])) return {};
+  const now = env.NO_PROXY || env.no_proxy || '',
+    all = [
+      ...new Set([
+        ...now
+          .split(',')
+          .map(x => x.trim())
+          .filter(Boolean),
+        'localhost',
+        '127.0.0.1',
+        '::1',
+      ]),
+    ].join(',');
+  return now === '*' ? {} : { NO_PROXY: all, no_proxy: all };
+};
+Object.assign(process.env, nearby(process.env));
 
 /* ---------- files that are held for a moment ---------- */
 // On Windows a file cannot be replaced or written while a virus scanner, the search index or OneDrive has it open. That is over in a moment, so it is tried again for two seconds.
@@ -64,10 +82,51 @@ export const expand = (s, env = process.env) =>
   s.replace(/%([^%]+)%/g, (all, k) => env[Object.keys(env).find(n => n.toLowerCase() === k.toLowerCase())] ?? all);
 // On a Mac, the folders the makers' installers use are added too: a tool installed a moment ago is found without a restart.
 const PUT = ['.local/bin', '.kimi-code/bin', '.opencode/bin'];
+// And where people's own tool managers put things. An app started from the Dock does not get those from the shell's settings.
+const MAYBE = [
+  ...[
+    '.grok/bin',
+    '.kilo/bin',
+    '.amp/bin',
+    '.bun/bin',
+    '.volta/bin',
+    '.local/share/mise/shims',
+    '.asdf/shims',
+    '.npm-global/bin',
+    '.local/share/pnpm',
+    'Library/pnpm',
+    '.local/share/fnm/aliases/default/bin',
+    'Library/Application Support/fnm/aliases/default/bin',
+    '.cargo/bin',
+    '.deno/bin',
+    'go/bin',
+  ].map(d => `~/${d}`),
+  '/opt/homebrew/bin',
+  '/usr/local/bin',
+  '/home/linuxbrew/.linuxbrew/bin',
+];
+/** The Node somebody chose with nvm: its default, or the newest one there. */
+export function nvm(home = HOME) {
+  const at = path.join(home, '.nvm'),
+    all = list(path.join(at, 'versions/node'))
+      .filter(v => /^v\d/.test(v))
+      .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+  let want = '';
+  try {
+    want = read(path.join(at, 'alias/default')).trim().replace(/^v/, '');
+  } catch {} // no default was ever set
+  const v = (/^\d/.test(want) && all.find(v => v === `v${want}` || v.startsWith(`v${want}.`))) || all[0];
+  return v ? path.join(at, 'versions/node', v, 'bin') : '';
+}
+/** What is worth looking in on this Mac or Linux and not on the path yet. It goes at the end, so nothing is found in another place than before. */
+export const beside = (now, home = HOME) => {
+  const dirs = [nvm(home), ...MAYBE.map(d => d.replace(/^~/, home))].filter(d => d && existsSync(d));
+  return [...new Set([...PUT.map(d => path.join(home, d)), ...dirs])].filter(d => !now.includes(d));
+};
 export async function refresh() {
   if (!WIN) {
     const now = (process.env.PATH ?? '').split(':');
-    process.env.PATH = [...now, ...PUT.map(d => path.join(HOME, d)).filter(d => !now.includes(d))].join(':');
+    process.env.PATH = [...now, ...beside(now)].join(':');
     return;
   }
   extra = (
@@ -118,7 +177,24 @@ const known = (env, p = path.win32) => {
     codex: [p.join(local, 'Programs/OpenAI/Codex/bin')],
     kimi: [p.join(user, '.kimi-code/bin')],
     opencode: [p.join(local, 'Huddl/tools/opencode'), p.join(user, '.opencode/bin')],
-    all: [p.join(env.APPDATA ?? p.join(user, 'AppData/Roaming'), 'npm')],
+    agy: [p.join(local, 'agy/bin')],
+    devin: [p.join(local, 'devin/cli/bin')],
+    droid: [p.join(user, 'bin')],
+    grok: [p.join(user, '.grok/bin')],
+    omp: [p.join(local, 'omp')],
+    amp: [p.join(user, '.amp/bin')],
+    'kiro-cli': [p.join(env.ProgramFiles ?? 'C:/Program Files', 'Kiro-Cli')],
+    // npm, winget, scoop, uv, bun, volta, pnpm and mise.
+    all: [
+      p.join(env.APPDATA ?? p.join(user, 'AppData/Roaming'), 'npm'),
+      p.join(local, 'Microsoft/WinGet/Links'),
+      p.join(user, 'scoop/shims'),
+      p.join(user, '.local/bin'),
+      p.join(user, '.bun/bin'),
+      p.join(local, 'Volta/bin'),
+      p.join(local, 'pnpm'),
+      p.join(local, 'mise/shims'),
+    ],
   };
 };
 // Returns what to start and with which first arguments. Never a .cmd file: those go through a shell that breaks long or quoted text, so the real program behind it is used.
@@ -143,10 +219,14 @@ export function locate(
         .find(n => has(p.join(at, n, 'index.js')) && has(p.join(at, n, 'node.exe')));
     if (v) return { file: p.join(at, v, 'node.exe'), args: [p.join(at, v, 'index.js')] };
   }
-  const k = known(env, p),
-    all = [...(k[cmd] ?? []), ...(env.PATH ?? env.Path ?? '').split(';'), ...dirs, ...k.all]
-      .map(d => d.trim().replace(/^"|"$/g, ''))
-      .filter(Boolean);
+  const k = known(env, p);
+  let all = [...(k[cmd] ?? []), ...(env.PATH ?? env.Path ?? '').split(';'), ...dirs, ...k.all];
+  // A whole path, as somebody gives it for an agent of their own.
+  if (p.isAbsolute(cmd)) {
+    all = [p.dirname(cmd)];
+    cmd = p.basename(cmd).replace(/\.(exe|cmd|bat|ps1)$/i, '');
+  }
+  all = all.map(d => d.trim().replace(/^"|"$/g, '')).filter(Boolean);
   for (const d of all) {
     const exe = p.join(d, `${cmd}.exe`);
     if (has(exe)) return { file: exe, args: [] };
@@ -165,10 +245,11 @@ export function locate(
   }
   return null;
 }
-const onMac = cmd => (process.env.PATH ?? '').split(':').some(d => existsSync(path.join(d, cmd)));
+const onMac = cmd =>
+  path.isAbsolute(cmd) ? existsSync(cmd) : (process.env.PATH ?? '').split(':').some(d => existsSync(path.join(d, cmd)));
 export const has = cmd => (WIN ? !!locate(cmd, { dirs: extra }) : onMac(cmd));
 const real = cmd => {
-  if (!WIN || path.isAbsolute(cmd) || /\.exe$/i.test(cmd)) return { file: cmd, args: [] };
+  if (!WIN || /\.exe$/i.test(cmd)) return { file: cmd, args: [] };
   return locate(cmd, { dirs: extra }) ?? { file: cmd, args: [] };
 };
 const envOf = (r, env = process.env) =>
@@ -205,6 +286,8 @@ export const startOwn = (file, args = []) =>
     stdio: ['ignore', 'pipe', 'ignore'],
     env: inApp ? { ...process.env, [AS_NODE]: '1' } : process.env,
   });
+/** The same, for somebody else to start: an agent that starts the tools it is given by itself. */
+export const ownNode = () => ({ command: process.execPath, env: inApp ? { [AS_NODE]: '1' } : {} });
 export const run = (cmd, args, o = {}) =>
   new Promise((ok, no) => {
     const r = real(cmd),

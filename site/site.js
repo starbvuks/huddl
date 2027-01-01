@@ -1,76 +1,70 @@
-// The page works without this: everything is there and readable. This adds the moving parts.
+// The page works without this: everything is there and readable. This adds the light, the running app and the small tools.
+import { light, flat } from './halo.js';
+import { stage } from './stage.js';
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.documentElement.classList.add('js');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, root = document.documentElement;
 
-// Where the buttons lead: the file itself, on whichever full release is newest. The names carry no version, so a new
-// release needs no change here. The page has the same addresses, for when this script does not run.
-const DOWNLOADS = { mac: 'https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Mac-arm64.zip', win: 'https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Windows.exe' };
-for (const a of $$('[data-download]')) a.href = DOWNLOADS[a.dataset.download];
-// On a PC the Windows button leads.
-if (/Win/.test(navigator.userAgentData?.platform ?? navigator.platform ?? '')) for (const row of $$('.cta')) {
-  const mac = $('[data-download=mac]', row), win = $('[data-download=win]', row); if (!mac || !win) continue;
-  row.prepend(win); win.classList.remove('glass'); mac.classList.add('glass');
-}
+/* Where the buttons lead: the file on whichever full release is newest. On a PC the Windows one leads. */
+const GET = { mac: 'https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Mac-arm64.zip', win: 'https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Windows.exe' }, pc = /Win/.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+if (pc) { $('.nav [data-download]').href = GET.win; for (const row of $$('.row')) { const mac = $('[data-download=mac]', row), win = $('[data-download=win]', row); if (!mac) continue; row.prepend(win); win.classList.remove('dim'); mac.classList.add('dim'); win.textContent = 'Download for Windows'; mac.textContent = 'Mac'; } }
 
-// Things come in once, as they are reached. Siblings follow each other closely.
-const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }, { rootMargin: '0px 0px -8% 0px', threshold: .08 });
-for (const group of $$('.more, .counts, .facts, .rest, ul.small')) $$('.reveal', group).forEach((el, i) => el.style.setProperty('--i', i % 3));
-for (const el of $$('.reveal')) seen.observe(el);
+/* the running app, where there is room for it */
+const wide = innerWidth >= 1000 && innerHeight >= 560 && !matchMedia('(pointer: coarse)').matches && !calm && !new URLSearchParams(location.search).has('still');
+const glow = light($('#light'));
+if (wide && glow) root.classList.add('live');
+const button = $('#use'), theatre = root.classList.contains('live') ? stage($('#stage'), { say: on => { button.textContent = on ? 'Done' : 'Click around'; } }) : null;
+button.addEventListener('click', () => theatre?.ready && theatre.use(!theatre.using));
 
-// The bar gets a back once the page moves.
-const nav = $('.nav'); let due = false;
-const moved = () => { due = false; nav.classList.toggle('stuck', scrollY > 8); };
-addEventListener('scroll', () => { if (!due) { due = true; requestAnimationFrame(moved); } }, { passive: true }); moved();
+/* looks: the app wears them, and so does the light */
+const LOOKS = [
+  ['eclipse', 'Eclipse'],
+  ['crosslight', 'Crosslight', ['#ffffff', '#e6f1ff', '#b4d6ff', '#7ab8ff', '#4a8cf5', '#2f5fd0', '#243c96', '#131d4a', '#000000']],
+  ['ember', 'Ember', ['#ffffff', '#fff0d2', '#ffd898', '#ffb45c', '#f78a3a', '#de5526', '#a42c1c', '#47110f', '#000000']],
+  ['undertow', 'Undertow', ['#ffffff', '#ffe6ea', '#ffc0cb', '#ff8ba0', '#e8577c', '#a63a86', '#5a2c80', '#26164a', '#000000']],
+  ['glasshouse', 'Glasshouse', ['#ffffff', '#e4fbee', '#b6f1d1', '#86dfb1', '#4fc48c', '#2a9467', '#1b6046', '#0c2d22', '#000000']],
+  ['lagoon', 'Lagoon', ['#ffffff', '#dcfbfb', '#a4eef0', '#69d8e2', '#35aecb', '#2179a8', '#1c4a7c', '#0e2140', '#000000']],
+];
+const wear = (id, b) => { theatre?.wear(id); glow?.ramp(LOOKS.find(l => l[0] === id)[2]); for (const x of $$('.looks button')) x.setAttribute('aria-pressed', x === b); };
+$('.looks').append(...LOOKS.map(([id, name]) => { const b = Object.assign(document.createElement('button'), { type: 'button', title: name }); b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', id === 'eclipse'); b.style.backgroundImage = `url(art/s-${id}.webp)`; b.addEventListener('click', () => wear(id, b)); return b; }));
 
-// The app at the top leans a little towards the pointer, so its lifted panes move against the window under them.
-const rig = $('.rig');
-if (rig && !calm && matchMedia('(hover: hover) and (min-width: 981px)').matches) {
-  let want = [0, 0], at = [0, 0], going = false;
-  const lean = () => { at = at.map((v, i) => v + (want[i] - v) * .08); rig.style.setProperty('--mx', `${at[0].toFixed(2)}deg`); rig.style.setProperty('--my', `${at[1].toFixed(2)}deg`); going = Math.abs(want[0] - at[0]) + Math.abs(want[1] - at[1]) > .01; if (going) requestAnimationFrame(lean); };
-  addEventListener('pointermove', e => { if (scrollY > innerHeight) return; want = [(e.clientX / innerWidth - .5) * 5, (.5 - e.clientY / innerHeight) * 3.5]; if (!going) { going = true; requestAnimationFrame(lean); } }, { passive: true });
-}
+/* how much goes ahead by itself: what each mode does with the same five wishes */
+const DOES = { look: 'goes no no no no', ask: 'goes asks asks asks asks', edits: 'goes goes asks asks asks', auto: 'goes goes goes asks asks', yolo: 'goes goes goes goes goes' }, WORD = { goes: 'goes ahead', asks: 'asks you', no: 'not allowed' }, TINT = { look: [.14, .3, 1], ask: [.8, .52, .05], edits: [.3, .55, .06], auto: [.02, .5, .24], yolo: [1, .1, .08] };
+let mode = 'ask'; const tabs = $$('.tabs button'), pick = b => { mode = b.dataset.mode; const d = DOES[mode].split(' '); for (const x of tabs) { x.setAttribute('aria-checked', x === b); x.tabIndex = x === b ? 0 : -1; } $$('.wants li').forEach((li, i) => { li.dataset.is = d[i]; $('em', li).textContent = WORD[d[i]]; }); };
+for (const [i, b] of tabs.entries()) { b.addEventListener('click', () => pick(b)); b.addEventListener('keydown', e => { const to = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!to) return; e.preventDefault(); const n = tabs.at((i + to) % tabs.length); pick(n); n.focus(); }); } pick(tabs[1]);
 
-// Only here: the line you are on shows its picture. Pointing at one is enough; keys and taps work the same.
-const feats = $$('#show .feat');
-const pick = f => { for (const o of feats) { const on = o === f; o.classList.toggle('on', on); $('button', o).setAttribute('aria-expanded', on); } };
-for (const f of feats) { const b = $('button', f); b.addEventListener('click', () => pick(f)); b.addEventListener('focus', () => pick(f)); f.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') pick(f); }); }
+/* find a feature */
+const find = $('.find input'), none = $('.none'), look = () => { const q = find.value.trim().toLowerCase(); let any = false; for (const s of $$('.set')) { let some = false; for (const d of $$('dl > div', s)) { const hit = !q || d.textContent.toLowerCase().includes(q); d.hidden = !hit; some ||= hit; } s.hidden = !some; any ||= some; } none.hidden = any; };
+find.addEventListener('input', look); addEventListener('keydown', e => { if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) { e.preventDefault(); find.focus(); } if (e.key === 'Escape' && document.activeElement === find) { find.value = ''; look(); find.blur(); } });
 
-// A note and the spot it is about light up together.
-for (const scene of $$('.scene')) {
-  const notes = $$('.notes li', scene), pins = $$('.pin', scene);
-  const mark = (i, on) => pins.filter(p => +p.textContent === i + 1).forEach(p => p.classList.toggle('hot', on));
-  notes.forEach((n, i) => { n.addEventListener('pointerenter', () => mark(i, true)); n.addEventListener('pointerleave', () => mark(i, false)); });
-}
+const copy = $('.copy'); copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText($('.term pre').textContent); copy.textContent = 'Copied'; } catch { copy.textContent = 'Press ⌘C'; getSelection().selectAllChildren($('.term pre')); } setTimeout(() => { copy.textContent = 'Copy'; }, 1600); });
 
-// How far they may go: the same five steps the app has.
-const modes = $$('.modes [role=radio]'), modeSay = $('#mode-say');
-for (const m of modes) m.addEventListener('click', () => { for (const o of modes) o.setAttribute('aria-checked', o === m); modeSay.textContent = m.dataset.say; });
+/* the two from the icon look at you, and blink */
+const hand = { x: innerWidth / 2, y: innerHeight / 3, k: 0, on: 0 }, ghosts = $$('.ghost'), figures = $$('.figure'), numbers = $('#numbers'), up = [0, 0], foot = $('footer'), cards = $$('[data-halo]');
+addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { hand.x = e.clientX; hand.y = e.clientY; hand.on = 1; } }, { passive: true }); root.addEventListener('pointerleave', () => { hand.on = 0; });
+if (!calm) for (const g of ghosts) { const blink = () => { g.classList.add('blink'); setTimeout(() => g.classList.remove('blink'), 130); setTimeout(blink, 2200 + Math.random() * 4200); }; setTimeout(blink, 1200 + Math.random() * 3000); }
 
-// Themes: the picture behind the glass is the one you press. Two layers, so one fades into the next.
-const looks = $('#looks');
-if (looks) {
-  const swatches = $$('.swatches [role=radio]', looks), name = $('#look-name'); let top = $('#look-a'), under = $('#look-b');
-  for (const s of swatches) s.addEventListener('click', () => {
-    for (const o of swatches) o.setAttribute('aria-checked', o === s);
-    name.textContent = `${s.textContent.trim()}, now on this page.`;
-    document.documentElement.style.setProperty('--wall', `url(art/${s.dataset.art}.webp)`);
-    const src = `art/${s.dataset.art}.webp`; if (top.getAttribute('src') === src) return;
-    under.loading = 'eager'; under.src = src;
-    const swap = () => { under.classList.add('on'); top.classList.remove('on'); [top, under] = [under, top]; };
-    under.decode ? under.decode().then(swap, swap) : swap();
+/* one frame: everything that glows, where it stands now */
+let was = performance.now(), seen = '';
+const HUES = cards.map(c => c.dataset.halo ? c.dataset.halo.split(',').map(Number) : null);
+const near = r => r.bottom > -260 && r.top < innerHeight + 260 && r.width;
+const draw = now => {
+  const dt = Math.min(100, now - was); was = now; let { list, hush } = theatre?.frameOf(now, dt) ?? { list: [], hush: null }; const k = Math.min(1.1, innerWidth / 1500 + .25);
+  if (!theatre) { const r = $('#window').getBoundingClientRect(); if (near(r)) list.push({ H: flat(r.left, r.top), w: r.width, h: r.height, r: 14, seed: 3, reach: 62 * k, lean: [.3, .6] }); const u = $('.under').getBoundingClientRect(); hush = [u.left, u.top, u.width, u.height]; }
+  cards.forEach((c, i) => { const r = c.getBoundingClientRect(); if (near(r)) list.push({ H: flat(r.left, r.top), w: r.width, h: r.height, r: 20, seed: 20 + i * 9, hue: c.classList.contains('modes') ? TINT[mode] : HUES[i], reach: (HUES[i] ? 56 : 78) * k, lean: HUES[i] ? [.2, 1.1] : [.5, .4] }); });
+  // where the two stand: beside the numbers, one more for each of them, and under the last words
+  const vw = root.clientWidth, vh = innerHeight, n = numbers.getBoundingClientRect(), f = foot.getBoundingClientRect(), small = vw < 860; let to = [0, 0], w = Math.min(520, vw * .3), x = vw - w - Math.max(70, vw * .1);
+  if (f.top < vh * .9) { const k = Math.min(1, (vh - f.top) / f.height * 1.25); w = Math.min(560, vw * (small ? .7 : vw < 1100 ? .25 : .3)); x = (vw - w) / 2; to = small ? [.34 * k, .27 * k] : [.44 * k, .33 * k]; const e = $('#download').getBoundingClientRect(); hush = [e.left + e.width * .3, e.top, e.width * .4, e.height]; }
+  else if (n.top < vh * .55 && n.bottom > vh * 1.02) { const at = figures.findLastIndex(x => x.getBoundingClientRect().top < vh * .62); to = [[.3, 0], [.46, 0], [.66, .34], [.4, .62]][at + 1]; if (small) to = [0, 0]; }
+  const ease = calm ? 1 : 1 - Math.exp(-dt / 190), parts = [[0, .565], [.55, .45]];
+  ghosts.forEach((g, i) => {
+    up[i] += (to[i] - up[i]) * ease; if (up[i] < .004) { g.style.visibility = 'hidden'; return; }
+    const gw = w * parts[i][1], gx = x + w * parts[i][0], gy = vh - up[i] * vh, dx = hand.x - gx - gw / 2, dy = hand.y - gy - gw * .5, l = Math.hypot(dx, dy) || 1, m = Math.min(1, l / 300) * gw * .05;
+    g.style.visibility = 'visible'; g.style.width = `${gw}px`; g.style.transform = `translate(${gx}px,${gy}px)`; g.style.setProperty('--lx', `${dx / l * m}px`); g.style.setProperty('--ly', `${dy / l * m}px`);
+    list.push({ H: flat(gx, gy), w: gw, h: vh * 1.2, r: gw / 2, seed: 41, reach: w * .24 * Math.min(1, up[i] * 5), lean: [0, .5] });
   });
-}
-
-// One question open at a time.
-const qs = $$('.qa details');
-for (const d of qs) d.addEventListener('toggle', () => { if (d.open) for (const o of qs) if (o !== d) o.open = false; });
-
-// The two in the icon look at the pointer, and blink now and then.
-const mascot = $('#mascot');
-if (mascot && !calm) {
-  const eyes = $$('.eyes', mascot);
-  addEventListener('pointermove', e => { const r = mascot.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, reach = Math.min(1, d / 320) * 20; for (const g of eyes) g.style.transform = `translate(${dx / d * reach}px, ${dy / d * reach * .8}px)`; }, { passive: true });
-  const blink = () => { mascot.classList.add('blink'); setTimeout(() => mascot.classList.remove('blink'), 130); setTimeout(blink, 2600 + Math.random() * 3800); };
-  setTimeout(blink, 1800);
-}
+  hand.k += (hand.on - hand.k) * .08;
+  const what = list.length ? 'on' : 'off'; if (glow && (what === 'on' || seen !== what)) glow.draw(calm ? 4 : now / 1000, list, hush, [hand.x, hand.y, hand.k]); seen = what;
+  if (!calm) requestAnimationFrame(draw);
+};
+requestAnimationFrame(draw); if (calm) { addEventListener('scroll', () => requestAnimationFrame(draw), { passive: true }); addEventListener('resize', () => requestAnimationFrame(draw)); }
+window.__site = { theatre, glow };

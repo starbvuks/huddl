@@ -1,7 +1,7 @@
 // One of them becomes several. Whoever already understands a job splits into copies of itself: each knows everything it knows, has its own copy of the code as it is at that moment, and does one part. Then they are one again.
 // No brief to write and none to misread, which is what makes handing out work slow. Whose app cannot copy a conversation gets a helper of the same kind that starts from what is written down.
 import { randomBytes } from 'node:crypto';
-import { loadavg, cpus } from 'node:os';
+import { pulse } from './pulse.mjs';
 import { clean } from './text.mjs';
 const MOST = 3, // at once for one of them, if the user sets nothing else
   ALL = 8, // on the whole computer
@@ -20,13 +20,13 @@ export class Hands {
     work,
     copies,
     agentFor,
-    load = () => loadavg()[0] / cpus().length,
+    now = pulse,
     waitMs = WAIT_MS,
     prefs = () => ({}),
     left = () => 0.7,
     spent = () => false,
   }) {
-    Object.assign(this, { work, copies, agentFor, load, waitMs, prefs, left, spent, on: new Map(), out: new Map() });
+    Object.assign(this, { work, copies, agentFor, now, waitMs, prefs, left, spent, on: new Map(), out: new Map() });
   }
   key(t, id) {
     return `${t.id} ${id}`;
@@ -47,9 +47,10 @@ export class Hands {
   // As many as the computer has room for: more at once than it can run makes everybody slower.
   room(own = 0) {
     const now = [...this.on.values(), ...this.out.values()].flat().filter(h => h.state === 'doing').length,
-      l = this.load(),
+      busy = this.now.busy(),
+      tight = this.now.tight(),
       most = this.most() - own;
-    return Math.max(0, Math.min(most, ALL - now, l > 2.5 ? 1 : l > 1.5 ? 2 : most));
+    return Math.max(0, Math.min(most, ALL - now, tight > 1 || busy > 0.95 ? 1 : busy > 0.85 ? 2 : most));
   }
   // Which model a helper runs on. One that has to know what its owner knows is a copy of its owner. Anything else can go to whoever here has
   // the most usage left: always, if the user wants that, and otherwise once the owner's own runs low.

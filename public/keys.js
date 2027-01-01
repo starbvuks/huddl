@@ -1,9 +1,8 @@
 // Providers that take a key instead of a sign-in: DeepSeek, OpenAI, OpenRouter and the rest, and any address that speaks the same language. Each is its own provider.
 import { S, api, esc, node, ui, menu, note } from './core.js';
-import { providerMark } from './icons.js';
+import { signOf } from './icons.js';
 import { costs, heldSays, budget } from './usage.js';
-const face = x =>
-  `<span class="face">${providerMark(x.id) ?? `<b class="kletter">${esc(x.name[0].toUpperCase())}</b>`}</span>`;
+const face = x => `<span class="face">${signOf(x)}</span>`;
 const OWN = { id: '', name: 'Another address', page: '' };
 export function keyed(box) {
   const el = node('<section class="keyed"></section>');

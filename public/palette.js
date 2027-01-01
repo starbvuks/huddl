@@ -1,5 +1,5 @@
 // The search window: threads, messages, actions and settings behind one field.
-import { $, MODES, S, ago, api, cmdKey, esc, hideTip, mark, note, shut, ui } from './core.js';
+import { $, MODES, S, ago, api, brings, cmdKey, esc, hideTip, mark, note, shut, ui } from './core.js';
 import { go } from './chat.js';
 import { get, keyOf, run } from './comfort.js';
 import { beside, paneActions } from './deck.js';
@@ -39,6 +39,7 @@ function actions() {
     ),
     action('Pin the last answer', 'pin', () => pinLast(true), keyOf('pinlast')),
     ...(S.cur.pins?.length ? [action('Show what is pinned', 'pin', PINS.pinList)] : []),
+    ...(brings() ? [action('Bring in a conversation', 'history', () => DO.bringIn($('text')), undefined)] : []),
     action('Make a document', 'file-text', () =>
       DO.newDoc(S.deck || $('reportsBtn').hidden ? $('text') : $('reportsBtn')),
     ),

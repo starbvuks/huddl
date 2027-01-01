@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, chmod, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { Usage, fromCodex, fromClaude, fromKimi, fromCursor, fromOpenCode, plainText } from '../src/usage.mjs';
+import { Usage, fromCodex, fromClaude, fromKimi, fromCursor, fromOpenCode, plainText, steady } from '../src/usage.mjs';
 import { Setup, askedIn } from '../src/setup.mjs';
 
 test("each tool's own words become the same few numbers", () => {
@@ -188,7 +188,7 @@ test('Cursor: the usage page it draws becomes the same numbers', () => {
   assert.deepEqual(
     u.limits.map(l => [l.label, l.used]),
     [
-      ['This month', 42],
+      ['This week', 42],
       ['Named models', 8],
     ],
   );
@@ -198,6 +198,32 @@ test('Cursor: the usage page it draws becomes the same numbers', () => {
       fromCursor(page.replace('Dec 31', 'Jan 4'), new Date('2026-12-28T12:00:00')).limits[0].resets,
     ).getFullYear(),
     2027,
+  );
+  assert.equal(
+    fromCursor(page.replace('Dec 31', 'Jan 20'), new Date('2026-12-28T12:00:00')).limits[0].label,
+    'This month',
+    'a plan that starts over in three weeks counts a month',
+  );
+  const end = { resets: '2027-01-20T06:00:00.000Z' },
+    on = d => Date.parse(`2027-01-${d}T12:00:00Z`),
+    read = (d, before, at) =>
+      steady([{ label: on(d) < on(12) ? 'This month' : 'This week', used: 9, ...end }], before, at, on(d));
+  const early = read('02', [], undefined);
+  assert.equal(early[0].label, 'This month');
+  assert.equal(
+    read('16', read('13', early, on('02')), on('13'))[0].label,
+    'This month',
+    'and goes on doing so to its last day',
+  );
+  assert.equal(
+    read('16', [{ label: 'This month', used: 4, ...end }], '2027-01-15T12:00:00Z')[0].label,
+    'This week',
+    'what it was called before proves nothing',
+  );
+  assert.equal(
+    read('16', [{ label: 'This month', used: 4, ...end }], '2027-01-03T12:00:00Z')[0].label,
+    'This month',
+    'unless it was seen long before its end',
   );
   assert.throws(() => fromCursor('Loading usage data...'));
 });

@@ -469,7 +469,8 @@ test('every file the Windows app loads is packed with it', async () => {
 
 test('every part of Huddl starts on a PC, and does without the programs of a Mac there', async () => {
   const src = fileURLToPath(new URL('../src/', import.meta.url)),
-    all = (await readdir(src, { recursive: true })).filter(f => f.endsWith('.mjs')),
+    alone = ['bridge.mjs', 'pi.mjs'], // programs of their own, which an agent starts: bridges.test.mjs runs them
+    all = (await readdir(src, { recursive: true })).filter(f => f.endsWith('.mjs') && !alone.includes(f)),
     home = await mkdtemp(path.join(tmpdir(), 'huddl-pc-')),
     code = `
       Object.defineProperty(process, 'platform', { value: 'win32' });

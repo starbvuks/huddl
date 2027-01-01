@@ -15,6 +15,7 @@ import {
   byNumber,
   calm,
   whileSeen,
+  clock,
 } from './core.js';
 import { cardOf, now as says, requestOf, requests, resultOf } from './parts.js';
 import { partLine } from './trace.js';
@@ -228,7 +229,7 @@ export const crowd = l =>
     .join('')}</span>`;
 function rowEl(r) {
   const el = node(
-      `<div class="wk-row" data-part="${esc(r.id)}"><button class="wk-go" data-do="wkRow" data-id="${esc(r.id)}" aria-expanded="false"><span class="wk-face"></span><span class="wk-what"><span class="wk-t"><b></b><span></span></span><span class="wk-now"></span><span class="wk-did"></span><span class="wk-why"></span></span><span class="wk-far"><span></span><i></i></span></button></div>`,
+      `<div class="wk-row" data-part="${esc(r.id)}"><button class="wk-go" data-do="wkRow" data-id="${esc(r.id)}" aria-expanded="false"><span class="wk-face"></span><span class="wk-what"><span class="wk-t"><b></b><span></span></span><span class="wk-says"></span><span class="wk-now"></span><span class="wk-did"></span><span class="wk-why"></span></span><span class="wk-far"><span></span><i></i></span></button></div>`,
     ),
     [f, what, far] = el.firstElementChild.children;
   Object.assign(el, {
@@ -236,9 +237,10 @@ function rowEl(r) {
     _f: f,
     _name: what.children[0].children[0],
     _title: what.children[0].children[1],
-    _now: what.children[1],
-    _did: what.children[2],
-    _why: what.children[3],
+    _says: what.children[1],
+    _now: what.children[2],
+    _did: what.children[3],
+    _why: what.children[4],
     _time: far.children[0],
     _ring: far.children[1],
   });
@@ -251,6 +253,7 @@ function drawRow(el, r) {
   html(el._f, done ? ui.check : faceOf(r.who) || ui.circle);
   put(el._name, done ? '' : r.name);
   put(el._title, r.title);
+  put(el._says, r.voice ?? '');
   put(el._now, r.says);
   html(
     el._did,
@@ -259,7 +262,7 @@ function drawRow(el, r) {
       : '',
   );
   el._did.hidden = !r.did;
-  put(el._why, r.why && !done && !r.did ? r.why : '');
+  put(el._why, r.why && !done && !r.did && !r.voice ? r.why : '');
   put(el._time, r.time);
   html(el._ring, done ? faceOf(r.who, 'small') : ring(r));
   const still = r.kind === 'closing' || r.id.startsWith('r-');
@@ -442,9 +445,10 @@ async function inside(el, id) {
       j.log?.length && ['Noted on the way', j.log.slice(-3).join('\n')],
       j.result && ['What came of it', j.result],
       j.heads && ['Good to know', j.heads],
-      j.note && j.state !== 'done' && ['Last word on it', j.note],
+      j.note && j.state !== 'done' && !j.voice && ['Last word on it', j.note],
     ].filter(Boolean);
-  box.innerHTML = `${texts.map(([t, x]) => `<h4>${t}</h4><p>${esc(x)}</p>`).join('')}<div class="wk-steps"></div><div class="wk-does"><button class="btn sm" data-do="wkBoard" data-id="${esc(id)}">Show on the board</button></div>`;
+  const told = j.voice?.length > 1 && j.state !== 'done' ? j.voice : [];
+  box.innerHTML = `${told.length ? `<ol class="wk-told">${told.map(v => `<li><time>${clock(v.at)}</time><span>${esc(v.text)}</span></li>`).join('')}</ol>` : ''}${texts.map(([t, x]) => `<h4>${t}</h4><p>${esc(x)}</p>`).join('')}<div class="wk-steps"></div><div class="wk-does"><button class="btn sm" data-do="wkBoard" data-id="${esc(id)}">Show on the board</button></div>`;
   el.append(box);
   let l = S.cur.trace ?? [];
   if (room) l = await api(`threads/${room.id}/trace`).catch(() => []);

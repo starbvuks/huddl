@@ -163,6 +163,10 @@ export interface ThreadParts {
   main?: () => Thread | null;
   find?: (wish: any, thread: Thread) => Promise<string>;
   bring?: (...given: any[]) => string;
+  /** conversations from outside that go on here (src/bringin.mjs) */
+  bringin?: any;
+  /** What a provider can use, as text: the apps the user connected, and the skills its own app does not show. */
+  tools?: { apps: (provider: string) => string; skills: (provider: string, full: boolean) => string } | null;
   oops?: (...given: any[]) => void;
   present?: () => number;
   held?: (seat: any) => any;
@@ -190,6 +194,7 @@ export interface ThreadParts {
   settleMs?: number;
   graceMs?: number;
   hushMs?: number;
+  reachMs?: number;
   awayMs?: number;
   retryMs?: number;
   againMs?: number;

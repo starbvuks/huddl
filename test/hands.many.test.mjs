@@ -7,7 +7,8 @@ import path from 'node:path';
 import { Copies } from '../src/copies.mjs';
 import { Hands } from '../src/hands.mjs';
 const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8' }).trim();
-async function job(t, turn, { provider = 'claude', session = 's-1', load = () => 0 } = {}) {
+const free = { busy: () => 0, tight: () => 0 };
+async function job(t, turn, { provider = 'claude', session = 's-1', now = free } = {}) {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), 'many-'))),
     root = path.join(base, 'shop');
   await mkdir(root);
@@ -35,7 +36,7 @@ async function job(t, turn, { provider = 'claude', session = 's-1', load = () =>
   const hands = new Hands({
     work: { mine: () => [j] },
     copies,
-    load,
+    now,
     waitMs: 5000,
     agentFor: (s, brief) => ({
       abort() {},
@@ -98,7 +99,7 @@ test('whose conversation cannot be copied starts from the notes; a busy computer
   assert.equal(h.asked[0].s.fork, undefined);
   assert.match(h.asked[0].p, /The list is there/);
   await h.hands.tool(h.main, 'ann', { action: 'join' });
-  h.hands.load = () => 3;
+  h.hands.now = { busy: () => 0.99, tight: () => 0 };
   await assert.rejects(
     h.hands.tool(h.main, 'ann', { action: 'split', parts: [{ title: 'A' }, { title: 'B' }] }),
     /room for 1 more/,
@@ -127,7 +128,7 @@ function scouts(prefs = {}, left = {}) {
       flow: () => {},
     },
     hands = new Hands({
-      load: () => 0,
+      now: free,
       prefs: () => prefs,
       left: p => left[p] ?? 0.7,
       agentFor: (seat, brief) => {

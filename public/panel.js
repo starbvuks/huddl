@@ -207,7 +207,9 @@ export function drawBoard() {
     l = shown();
   const views = [
     ['now', 'Now'],
-    ...((c.jobs?.length && !c.dm && !S.guest) || view === 'asked' ? [['asked', 'Asked for']] : []),
+    ...(((c.jobs?.length || c.messages.some(m => m.brought)) && !c.dm && !S.guest) || view === 'asked'
+      ? [['asked', 'Asked for']]
+      : []),
     ...(k.aside.length || view === 'aside' ? [['aside', 'Set aside', k.aside.length]] : []),
     ...(finished.length || view === 'done' ? [['done', 'Settled', finished.length]] : []),
   ];

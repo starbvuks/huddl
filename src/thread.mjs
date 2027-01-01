@@ -1,4 +1,5 @@
 // One conversation: who hears what, who speaks when, and what they share.
+import { saysOf, spoke } from './brought.mjs';
 import { ranOut } from './dry.mjs';
 import { letter, records, worth, written } from './handover.mjs';
 import { print } from './minds.mjs';
@@ -13,6 +14,7 @@ import { PASSED, mentions, parsePost, visible } from './post.mjs';
 import { promptFor } from './prompt.mjs';
 import { left, outcome, runs, word } from './left.mjs';
 import { soul } from './soul.mjs';
+import { clean } from './text.mjs';
 import { atWork, saysYes, spoken, whoAnswers } from './takers.mjs';
 import { heardBack, oneAsker, settle } from './asking.mjs';
 import { Trace } from './trace.mjs';
@@ -38,6 +40,12 @@ const HUSH_MS = 5 * 60_000,
   HUSH_GROWS = 3;
 const HUSH =
   'The user has not heard from you for a while. Write them one or two sentences now, before your next step: what you know or have so far, and what is still between you and the end. Nothing general. Then go on.';
+const REACH_MS = 20_000, // so long nobody may leave the user without a word
+  REACHES = 3;
+const REACH =
+  'The user said this and nobody has answered yet. Answer it now in one to three sentences, from what you know, then go on with what you are doing.';
+const VOICE = 6, // the last sentences somebody said while making something
+  OPENERS = 3; // people who answer the same message in the main chat before their first step
 const ASIDE = 1; // how often someone without a part in the work may answer a question about it
 const lookFrom = a =>
   Object.fromEntries(
@@ -61,9 +69,25 @@ export const light = a =>
 // What decides whether a model has to start over: not the things that change while people live together.
 const FINAL =
   /usage limit|limit reached|hit your|quota|billing|credit|sign ?in|log ?in|logged|auth|not installed|ENOENT|not found|not supported|does not exist|no access|safeguards? flagged/i;
+// The provider itself is shut, whatever one asks of it.
+const LOCKED =
+  /usage limit|limit reached|hit your|quota|billing|credit|sign ?in|log ?in|logged|unauthori[sz]ed|\b40[13]\b|not installed|ENOENT/i;
 // Only the person can put these right, so nobody waits for them to go away.
 const SHUT_OUT = /\b401\b|unauthori[sz]ed|not (signed|logged) in|not installed|ENOENT/i;
 const handed = l => (l?.length ? { reports: l.map(x => x.id) } : {});
+// The page gets the entry alone. What was said is fetched when somebody opens it.
+const shown = (t, m) =>
+  m.brought
+    ? {
+        ...m,
+        brought: {
+          ...m.brought,
+          asks: m.brought.asks.length,
+          last: undefined,
+          says: saysOf(m.brought, t.seat(m.brought.by)?.name),
+        },
+      }
+    : m;
 /** @param {Partial<import('./types.d.ts').Seat>} seat */
 const plain = ({ color, muted, away, ice, mark, image, about, part, notes, known, soul, ...s }) => s;
 export class Thread {
@@ -80,11 +104,14 @@ export class Thread {
     settleMs = SETTLE_MS,
     graceMs = GRACE_MS,
     hushMs = HUSH_MS,
+    reachMs = REACH_MS,
     main = () => null,
     find = async () => 'Nothing found.',
     driver = null,
     selves = null,
     bring = () => '',
+    bringin = null,
+    tools = null,
     awayMs = AWAY_MS,
     retryMs = RETRY_MS,
     againMs = 1500,
@@ -117,6 +144,8 @@ export class Thread {
     this.intake = intake;
     this.place = place;
     this.bring = bring;
+    this.bringin = bringin;
+    this.tools = tools;
     this.rested = rested;
     this.canvas = canvas;
     this.crews = crews;
@@ -141,6 +170,7 @@ export class Thread {
     this.settleMs = settleMs;
     this.graceMs = graceMs;
     this.hushMs = hushMs;
+    this.reachMs = reachMs;
     this.awayMs = awayMs;
     this.retryMs = retryMs;
     this.againMs = againMs;
@@ -216,6 +246,10 @@ export class Thread {
     if (t === 'msg') {
       this.messages.push(d);
       this.trace.message(d);
+    }
+    if (t === 'brought') {
+      const m = this.messages.find(m => m.n === d.n);
+      if (m?.brought) m.brought = { ...m.brought, state: d.state, ...(d.why ? { why: d.why } : {}) };
     }
     if (t === 'look') this.trace.look(d);
     if (t === 'pin') applyPin(this, d);
@@ -377,6 +411,7 @@ export class Thread {
       split: this.meta.split !== false,
       pair: this.meta.pair !== false,
       builder: this.meta.builder ?? '',
+      designer: this.meta.designer ?? '',
       further: this.meta.further !== false,
       full: this.meta.full !== false,
       trust: this.meta.trust,
@@ -396,7 +431,7 @@ export class Thread {
       pins: this.pins,
       trace: this.trace.views(),
       acts: this.acts.slice(-400).map(light),
-      messages: this.messages,
+      messages: this.messages.map(m => shown(this, m)),
       board: this.board,
       reactions: this.reactions,
       digest: this.digest,
@@ -443,6 +478,7 @@ export class Thread {
       split: this.meta.split !== false,
       pair: this.meta.pair !== false,
       builder: this.meta.builder ?? '',
+      designer: this.meta.designer ?? '',
       further: this.meta.further !== false,
       full: this.meta.full !== false,
       trust: this.meta.trust,
@@ -997,6 +1033,7 @@ export class Thread {
               rooms: this.mine(),
               thread: this.id,
               closed: this.walled(),
+              ...this.carried(s),
             },
             text,
           ),
@@ -1011,6 +1048,33 @@ export class Thread {
       state: 'idle',
       busy: false,
     };
+  }
+  /* ---------- a conversation from outside that was brought in (src/bringin.mjs) ---------- */
+  takeIn(m) {
+    this.commit({ t: 'msg', ...m });
+    const r = this.run.get(m.brought.by);
+    if (r?.agent.fresh && !r.busy) Object.assign(r.agent.seat, this.carried(this.seat(m.brought.by)));
+    this.send('message', { message: shown(this, m) });
+    this.changed();
+  }
+  // Whoever had that conversation goes on in a copy of it, from their first words here on.
+  waitsIn(id) {
+    return this.messages.findLast(
+      m => m.brought?.state === 'waiting' && m.brought.by === id && m.brought.provider === this.seat(id)?.provider,
+    );
+  }
+  carried(s) {
+    const m = s && !this.walled() && this.waitsIn(s.id);
+    return m ? { ...this.bringin.fork(this, m), forked: () => this.settled(s.id, m.n, 'in') } : {};
+  }
+  settled(id, n, state, why) {
+    const m = this.messages.find(x => x.n === n),
+      seat = this.run.get(id)?.agent.seat;
+    for (const k of ['fork', 'apart', 'forked']) delete seat?.[k];
+    if (m?.brought?.state !== 'waiting') return;
+    this.commit({ t: 'brought', n, state, ...(why ? { why } : {}) });
+    this.send('brought', { n, state, says: shown(this, m).brought.says });
+    this.bringin.done(this, m);
   }
   // Which model really is in the seat. For a moment it can differ from what the line-up says already.
   sits(id) {
@@ -1035,6 +1099,7 @@ export class Thread {
     for (const g of new Set([...led, ...(own ? [own] : [])])) this.traced(g);
     this.send('message', { message: m });
     if (from === 'user') heardBack(this, m);
+    if (from === 'user' && !extra.main && !this.meta.room) this.reach(m);
     if (this.meta.side && !extra.cut) this.invite(to);
     if (seat && !extra.cut)
       for (const id of to) {
@@ -1411,7 +1476,7 @@ export class Thread {
     return this.messages
       .filter(
         x =>
-          x.from === 'user' &&
+          spoke(x) &&
           x.n < m.n &&
           !x.reply &&
           x.text.trim().split(/\s+/).length > 2 &&
@@ -1508,9 +1573,10 @@ export class Thread {
             ? r.things[0]
             : null;
         if (alone && this.crews?.pair(this, m, alone)) return this.changed();
-        const takes = this.work.give(this, m, r.things);
+        const split = this.crews?.split(this, m, r.things),
+          takes = [...(split ? [split.lead] : []), ...this.work.give(this, m, split ? split.rest : r.things)];
         if (takes.length) {
-          const d = { n: m.n, takes };
+          const d = { n: m.n, takes: [...new Set(takes)] };
           this.commit({ t: 'takes', ...d });
           this.send('takes', d);
         }
@@ -1548,7 +1614,7 @@ export class Thread {
       !this.work ||
       this.stopped() ||
       this.meta.side ||
-      this.messages.findLast(x => x.from === 'user') !== m
+      this.messages.findLast(spoke) !== m
     )
       return false;
     const dig = !task(m.text, this.meta.folder);
@@ -1573,7 +1639,7 @@ export class Thread {
       n = this.messages.length,
       from = r.seen,
       unseen = this.messages.slice(from).filter(m => m.from !== id),
-      last = unseen.findLast(m => m.from === 'user');
+      last = unseen.findLast(spoke);
     if ((!text && !unseen.length) || last?.files?.length || last?.skills?.length) return false;
     const say = `Said to you while you work. You are not being stopped: go on with what you are doing, from where you are, and take this into account.\n${unseen.map(m => `#${m.n} ${this.name(m.from)}${m.to?.includes(id) ? ' to you' : ''}: ${m.text.slice(0, m.from === 'user' ? 4000 : 1200)}`).join('\n\n')}${text ? `${unseen.length ? '\n\n' : ''}For you only: ${text}` : ''}\n\n${answer ? 'Answer right now in one or two plain sentences, before your next step: the room sees them at once. Then carry on with your work without waiting.' : 'No answer is needed. If it changes what you are making, change course from here.'}`;
     r.seen = Math.max(r.seen, n);
@@ -1612,7 +1678,7 @@ export class Thread {
       });
     clearTimeout(r.heed);
     r.heed = null;
-    if (this.acts.some(a => a.by === id && a.state === 'running')) {
+    if (this.acts.some(a => a.by === id && a.state === 'running' && this.stuckOn(a))) {
       r.heed = setTimeout(
         () => {
           r.heed = null;
@@ -1681,11 +1747,26 @@ export class Thread {
     }
     return true;
   }
+  // A server that somebody left running is not something they wait for: they have gone on since. Counted as work, it kept them from ever getting the next job.
+  stuckOn(a) {
+    const at = Date.parse(a.at);
+    return !this.acts.some(x => x.by === a.by && x !== a && !x.proof && Date.parse(x.at) - at > 5000);
+  }
+  // A step of theirs that has to be through before they go on with this job. What still runs from the job before is none.
+  held(id, j) {
+    return this.acts.some(
+      a =>
+        a.by === id &&
+        (a.state === 'waiting' || (a.state === 'running' && (!a.job || a.job === j.id) && this.stuckOn(a))),
+    );
+  }
   working(id) {
     const r = this.run.get(id);
     return (
       !!r?.busy &&
-      (this.acts.some(a => a.by === id && (a.state === 'running' || (a.native && a.state === 'waiting'))) ||
+      (this.acts.some(
+        a => a.by === id && ((a.state === 'running' && this.stuckOn(a)) || (a.native && a.state === 'waiting')),
+      ) ||
         !!this.work?.mine(this, id).length ||
         this.lead?.id === id)
     );
@@ -1903,7 +1984,7 @@ export class Thread {
     if (
       ids.some(id => {
         const r = this.run.get(id);
-        return r?.left > 0 && this.messages.slice(r.seen).some(m => m.from === 'user');
+        return r?.left > 0 && this.messages.slice(r.seen).some(spoke);
       })
     )
       return this.table(ids, ids);
@@ -2014,14 +2095,14 @@ export class Thread {
       r,
       task: r.jobTurn,
       began: Date.now(),
-      on: this.messages.findLast(m => m.from === 'user')?.n, // the message it is about
+      on: this.messages.findLast(spoke)?.n, // the message it is about
       // Everything is thrown away that comes back after they were stopped.
       current: () => r.turn === number && this.run.get(id) === r,
       knew: !r.agent.fresh,
       prompt: promptFor(this, id, kind),
     };
     r.fed += turn.prompt.length;
-    if (kind === 'chat' && this.building() && !this.messages.slice(seen).some(m => m.from === 'user') && !r.news.length)
+    if (kind === 'chat' && this.building() && !this.messages.slice(seen).some(spoke) && !r.news.length)
       r.aside = (r.aside ?? 0) + 1;
     Object.assign(r, { seen: this.messages.length, before: seen, left: r.left - 1, busy: true, wrote: [] });
     this.update(id, {
@@ -2035,7 +2116,10 @@ export class Thread {
     const waits = kind === 'first' && this.waitsFor(id);
     r.due = waits ? number : null;
     r.begun = '';
-    if (waits) this.hush(id, r, number);
+    const makes =
+      !waits && !!this.work?.mine(this, id).some(j => !j.look && !j.beside && ['doing', 'open'].includes(j.state));
+    r.spoke = 0;
+    if (waits || makes) this.hush(id, r, number, this.hushMs, makes);
     let posted = false;
     try {
       const said = await this.hearOut(turn);
@@ -2065,6 +2149,7 @@ export class Thread {
   // What they write before their first step is an answer already. The user reads it then, not when everything is done.
   opening(id) {
     const r = this.run.get(id);
+    if (r && !r.due) this.aloud(id, r);
     if (!r?.due) return;
     const now = r.due === r.turn && r.busy,
       words = visible(r.live ?? '').trim();
@@ -2074,14 +2159,56 @@ export class Thread {
     this.add(id, words, { round: 'chat' });
     this.update(id, { live: null });
   }
-  hush(id, r, turn, ms = this.hushMs) {
+  // Somebody makes what the user asked for, and says a sentence between two steps. The first one is an answer, in the chat the user wrote in, wherever the work is done. The next ones stand at their work.
+  aloud(id, r) {
+    const words = visible(r.live ?? '').trim(),
+      j = r.busy && this.work?.mine(this, id).find(x => x.state === 'doing' && !x.look);
+    if (!j || words.length < 20 || PASSED.test(words) || words === r.aloud) return;
+    r.aloud = words;
+    r.spoke = Date.now();
+    const top = this.work.rooms.top(this),
+      first = !j.voice?.length && !!j.n && !j.beside && !j.ahead && (!j.role || j.role === 'ground') && !this.guest();
+    this.work.save(this, {
+      ...j,
+      voice: [...(j.voice ?? []), { at: new Date().toISOString(), text: clean(words, 420) }].slice(-VOICE),
+    });
+    const about = `${this.id} ${j.n}`,
+      me = first && top.meta.seats.find(s => soul(top, s) === j.by);
+    if (!me || top.messages.filter(m => m.opens === about).length >= OPENERS) return;
+    if (top === this) r.begun = words;
+    top.add(me.id, words, { round: 'chat', job: j.id, opens: about });
+    top.changed();
+  }
+  // Nobody talks to a wall. All may be busy, sorting may take long, whoever took it may think for minutes: somebody says something, without anybody stopping what they do.
+  reach(m, tries = 0) {
+    clearTimeout(this.reaching);
+    if (this.meta.mode === 'round') return;
+    this.reaching = setTimeout(() => {
+      const last = this.messages.findLast(spoke);
+      if (last?.n !== m.n || this.stopped() || this.pausing || this.messages.some(x => x.n > m.n && x.from !== 'user'))
+        return;
+      const ids = this.heard().filter(id => !this.seat(id).ice),
+        on = ids.filter(id => this.run.get(id).busy),
+        knows = on.some(id => this.run.get(id).seen >= this.messages.length); // somebody began with it in front of them
+      if ((knows || this.moving) && tries + 1 < REACHES) return this.reach(m, tries + 1);
+      const free = ids.find(id => !on.includes(id) && this.run.get(id).state !== 'error');
+      if (free) {
+        this.run.get(free).left = Math.max(1, this.run.get(free).left);
+        return void this.speak(free, 'first').catch(() => {});
+      }
+      const one = on.find(id => this.run.get(id).agent.tell);
+      if (one) this.slip(one, { text: REACH, answer: true }).catch(() => {});
+    }, this.reachMs);
+    this.reaching.unref?.();
+  }
+  hush(id, r, turn, ms = this.hushMs, works = false) {
     clearTimeout(r.hushT);
     const since = this.messages.length;
     r.hushT = setTimeout(() => {
       if (this.run.get(id) !== r || r.turn !== turn || !r.busy) return;
-      const said = this.messages.slice(since).some(m => m.from === id);
-      if (!said) this.slip(id, { text: HUSH, answer: true }).catch(() => {});
-      this.hush(id, r, turn, said ? ms : ms * HUSH_GROWS);
+      const said = this.messages.slice(since).some(m => m.from === id) || Date.now() - (r.spoke ?? 0) < ms;
+      if (!said) this.slip(id, { text: HUSH, answer: !works }).catch(() => {});
+      this.hush(id, r, turn, said ? ms : ms * HUSH_GROWS, works);
     }, ms);
     r.hushT.unref?.();
   }
@@ -2181,9 +2308,24 @@ export class Thread {
       } catch (e) {
         if (!current()) return null;
         if (task.paused) return 'PASS';
-        const lost = knew && !n && r.agent.fresh;
+        const lost = knew && !n && r.agent.fresh,
+          old = r.agent.seat?.fork && this.waitsIn(id);
         this.oops(this.seat(id), e, n + 1);
-        if (n >= 2 || ranOut(e.message) || (!lost && FINAL.test(e.message))) throw e;
+        // The old conversation cannot be picked up again. Then they go by what was said in it, like everybody else.
+        if (old && n && !ranOut(e.message) && !LOCKED.test(e.message)) {
+          this.settled(
+            id,
+            old.n,
+            'text',
+            `${this.name(id)} could not go on in that conversation, so only what was said came along.`,
+          );
+          r.agent.reset();
+          prompt = promptFor(this, id, kind);
+          n = -1;
+          continue;
+        }
+        if (n >= 2 || ranOut(e.message) || (!lost && FINAL.test(e.message) && !(old && !LOCKED.test(e.message))))
+          throw e;
         this.update(id, { state: 'thinking', live: null });
         if (!lost || /429|too many|overload|capacity/i.test(e.message))
           await new Promise(ok => setTimeout(ok, this.againMs * 4 ** n));
@@ -2353,7 +2495,7 @@ export class Thread {
         agent?.session && {
           maker,
           session: agent.session,
-          brief: print(agent.brief),
+          told: agent.told ? print(agent.told) : null, // what it really heard: an update may have come and gone since without a turn of theirs
           seat: { model: agent.seat.model, effort: agent.seat.effort, fast: agent.seat.fast },
           load: agent.seat.load ?? null,
           seen: x.seen,
@@ -2373,7 +2515,7 @@ export class Thread {
     const give = (agent, m) => {
       agent.session = m.session;
       agent.seat.load = m.load;
-      if (m.brief === print(agent.brief)) agent.told = agent.brief;
+      if (m.told && m.told === print(agent.brief)) agent.told = agent.brief;
       else agent.anew = true;
       return { seen: Math.min(m.seen, this.messages.length), acted: m.acted, fed: m.fed };
     };
@@ -2495,16 +2637,34 @@ export class Thread {
       if (this.awaits(id)) continue;
       const r = this.run.get(id),
         jobs =
-          r.busy || r.wait > Date.now() ? [] : this.work.mine(this, id).filter(j => (j.room ?? this.id) === this.id);
-      if (!jobs.length || this.acts.some(a => a.by === id && (a.state === 'waiting' || a.state === 'running')))
-        continue;
+          r.busy || r.wait > Date.now()
+            ? []
+            : this.work.mine(this, id).filter(j => (j.room ?? this.id) === this.id && !this.work.rests(this, j));
+      if (!jobs.length || this.held(id, jobs[0])) continue;
       if (r.pushed >= PUSH && jobs[0].named && jobs[0].for === soul(this, this.seat(id))) {
         r.pushed = 0;
         r.wait = Date.now() + 60_000;
         continue;
       } // the user wants this one on it: it is never quietly given to somebody else
+      // Saved, and waiting for what everybody builds on: that is no reason to push them, and never one to take it away.
+      if (r.pushed === 1 && jobs[0].copy && this.work.unlaid(this, jobs[0])) {
+        r.pushed = 2;
+        r.wait = Date.now() + 5000;
+        this.work.shelve(this, jobs[0]).then(() => {
+          r.wait = 0;
+          this.carryOn();
+        });
+        continue;
+      }
       if (r.pushed >= PUSH) {
-        this.work.release(this, soul(this, this.seat(id)), `${this.name(id)} did not get further with it`);
+        this.work.release(
+          this,
+          soul(this, this.seat(id)),
+          `${this.name(id)} did not get further with it`,
+          undefined,
+          false,
+          true,
+        );
         r.pushed = 0;
         continue;
       }

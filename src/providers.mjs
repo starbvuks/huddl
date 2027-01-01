@@ -3,7 +3,6 @@
 // A seat with full on works with everything its own app has: its tools, the user's connections, skills and sub-agents. Whatever needs a yes goes to seat.permit, the room's desk, where the user decides.
 // Without it (look only) models may open and search files, and nothing they have writes or runs anything.
 // Private reasoning events are dropped here; only what a model posts leaves this file.
-import { createInterface } from 'node:readline';
 import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -11,6 +10,8 @@ import { ENGINE, HOME, WIN, start, run, end, has, working, yields } from './plat
 import { askedAs, fromAcp, fromClaude, fromCodex, alike } from './native.mjs';
 import { Ear, Terms, cursorHome, hook } from './ears.mjs';
 import { holds, sharesDoor } from './holders.mjs';
+import { readJson } from './lines-in.mjs';
+import { Outside, lay, signedOut } from './acp.mjs';
 import { Totals, add, ofAcp, ofClaude, ofCursor, totalsOfClaude, turnOfClaude } from './counts.mjs';
 
 const TURN_LIMIT_MS = 10 * 60_000,
@@ -21,6 +22,7 @@ const BY_HAND =
   '\n\nYour own shell works here for reading. When you already know which file you need, open it with a plain command (rg, sed, cat, ls). Use +find, as described above, to look for something in this conversation or in a project.';
 // What went wrong, and when it is worth another try, if that came along.
 const wentWrong = ({ message = 'request failed', data }) => {
+  message = String(message);
   const min = Math.ceil((data?.retryAfterMs ?? 0) / 60_000);
   return min > 1 ? `${message} Try again in ${min} minutes.` : message;
 };
@@ -88,16 +90,6 @@ const tidy = p =>
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 160);
-const readJson = (stream, fn) =>
-  createInterface({ input: stream }).on('line', l => {
-    let m;
-    try {
-      m = JSON.parse(l);
-    } catch {
-      return;
-    }
-    fn(m);
-  });
 
 /* ---------- one process per turn (Claude, Cursor) ---------- */
 // How much of what a model can hold at once is in use, as its own app counts it.
@@ -127,6 +119,11 @@ const become = (a, seat, brief) => {
   a.brief = brief;
   return other;
 };
+// Huddl was updated since it was told how things work here.
+const renewed = (brief, text) =>
+  `<brief>\n${brief}\n</brief>\nThat replaces what you were told about this room before.\n\n${text}`;
+// Cursor hands over a hiccup of its servers as if it were the answer. It is over in a moment, and the conversation is still there.
+export const hiccup = said => said.match(/(?:^|\n)\s*(Error: \w*Error: \[[a-z_]+\][^\n]{0,200})$/)?.[1] ?? null;
 class CliAgent {
   become(seat, brief) {
     become(this, seat, brief);
@@ -158,11 +155,21 @@ class CliAgent {
   async turn(text, onText, onOpen = () => {}, pictures = []) {
     await this.closing;
     this.ending = false;
-    const [cmd, plain] = this.command(this.seat, this.session, this.brief),
-      whole = this.briefInPrompt && this.fresh ? `${this.brief}\n\n${text}` : text;
+    // One from outside that was brought in goes on in a copy of its old conversation (src/bringin.mjs).
+    const { fork, apart } = this.seat,
+      old = !this.session && apart ? fork : null,
+      [cmd, plain] = this.command(this.seat, this.session, this.brief, old),
+      first = this.fresh,
+      whole = !this.briefInPrompt
+        ? text
+        : first
+          ? `${this.brief}\n\n${text}`
+          : this.anew
+            ? renewed(this.brief, text)
+            : text;
     const [args, prompt] = pictures.length ? this.attach(plain, whole, pictures) : [plain, whole];
     const bill = book.turn(this.seat),
-      count = this.count(this.session, this.seat.model);
+      count = this.count(this.session ?? old, this.seat.model);
     return new Promise((resolve, reject) => {
       const child = engine(cmd, args, {
         cwd: this.cwd,
@@ -224,12 +231,22 @@ class CliAgent {
         clearTimeout(timer);
         if (this.child === child) this.child = null;
         deaf();
-        bill({ ...report, cut: !!child.cut, failed: !!failure || !done });
+        const slip = failure ? null : hiccup(state.text.trim());
+        bill({ ...report, cut: !!child.cut, failed: !!(failure || slip) || !done });
+        this.slips = slip ? (this.slips ?? 0) + 1 : 0;
+        if (slip && session && this.slips < 3) {
+          this.session = session;
+          return setImmediate(reject, new Error(slip));
+        }
+        failure ??= slip;
         if (failure || !done) {
           if (!child.cut) this.session = null;
           return setImmediate(reject, new Error(failure || err.trim().split('\n').pop() || 'stopped before finishing'));
         }
         this.session = session;
+        if (first || this.anew) this.told = this.brief;
+        this.anew = false;
+        if (old) this.seat.forked?.();
         setImmediate(() => resolve(last(state, state.text.trim())));
       });
     });
@@ -273,7 +290,7 @@ const inFile = brief => {
   return f;
 };
 const claude = {
-  command: (s, session, brief) => [
+  command: (s, session, brief, old) => [
     'claude',
     [
       '-p',
@@ -291,7 +308,7 @@ const claude = {
       'stream-json',
       '--include-partial-messages',
       '--verbose',
-      ...(session ? ['--resume', session] : []),
+      ...(session ? ['--resume', session] : old ? ['--resume', old, '--fork-session'] : []),
     ],
   ],
   attach: (args, text, pictures) => [
@@ -643,7 +660,7 @@ class ClaudeAgent {
     const from = this.session ? null : (s.fork ?? this.from);
     if (!this.session) {
       this.told = null;
-      this.guided = !!from && !!this.warm.guide;
+      this.guided = !!from && !s.apart && !!this.warm.guide; // one from outside never read our drawing guide
     }
     const args = claudeArgs(
       s,
@@ -742,7 +759,10 @@ class ClaudeAgent {
       this.seat.load.size =
         Math.max(0, ...Object.values(m.modelUsage).map(x => x.contextWindow ?? 0)) || this.seat.load.size;
     if (!t) return;
-    if (m.type === 'assistant' && m.session_id) this.session = m.session_id;
+    if (m.type === 'assistant' && m.session_id) {
+      this.session = m.session_id;
+      if (!m.message?.model?.startsWith('<')) this.seat.forked?.(); // it goes on in its old conversation now
+    }
     if (m.type === 'user' && m.isReplay && t.told?.has(m.uuid)) {
       const say = t.told.get(m.uuid);
       t.told.delete(m.uuid);
@@ -1008,6 +1028,7 @@ class Rpc {
       last = '';
     child.stderr.on('data', d => {
       if (!up) last = (last + d).slice(-4000);
+      this.overheard?.(String(d));
     });
     const gone = (why, renewed = false) => {
       if (this.child !== child) return;
@@ -1023,12 +1044,14 @@ class Rpc {
     };
     this.gone = gone;
     child.on('error', e => gone(e.message));
-    child.on('close', () => gone((!up && whyNot(last)) || 'its process stopped'));
+    child.on('close', () => gone((!up && (whyNot(last) || this.lastWords?.(last))) || 'its process stopped'));
     readJson(child.stdout, m => {
       if (m.id !== undefined && !m.method) {
         const p = this.pending.get(m.id);
         this.pending.delete(m.id);
-        return m.error ? p?.reject(new Error(wentWrong(m.error))) : p?.resolve(m.result);
+        return m.error
+          ? p?.reject(Object.assign(new Error(wentWrong(m.error)), { code: m.error.code, data: m.error.data }))
+          : p?.resolve(m.result);
       }
       if (m.id !== undefined) {
         Promise.resolve(this.refuse(m))
@@ -1039,7 +1062,7 @@ class Rpc {
       this.onEvent(m);
     });
     try {
-      await within(START_MS, 'it started, but does not answer', this.handshake(this));
+      await within(this.startMs ?? START_MS, 'it started, but does not answer', this.handshake(this));
     } catch (e) {
       if (e.late && this.child === child) {
         this.gone(e.message);
@@ -1230,7 +1253,7 @@ class RpcAgent {
             first && this.rpc.briefInPrompt
               ? `${this.brief}\n\n${text}`
               : !first && this.anew
-                ? `<brief>\n${this.brief}\n</brief>\nThat replaces what you were told about this room before.\n\n${text}`
+                ? renewed(this.brief, text)
                 : text,
             t,
             this.seat,
@@ -1238,6 +1261,7 @@ class RpcAgent {
           )
           .then(() => finished),
       );
+      if (first || this.anew) this.told = this.brief;
       this.anew = false;
       // What was said too late to be heard goes back to the room before it hears that this turn is over, so it comes with the next one.
       this.ending = t.closing = true;
@@ -1426,6 +1450,12 @@ const lookOnly = (cmd, args, cwd) => {
   if (cmd === 'opencode') {
     hide = ['.config/opencode/plugins'];
     write = KEEP.opencode.in;
+    // On a new computer these are not there yet, and from behind the wall it cannot make the ones above them.
+    // Its settings folder has to exist too, though it may only read there.
+    for (const d of [...write, '.config/opencode'])
+      try {
+        mkdirSync(path.join(HOME, d), { recursive: true });
+      } catch {}
     try {
       if (!/"provider"\s*:/.test(readFileSync(path.join(HOME, '.config/opencode/opencode.json'), 'utf8')))
         hide.push('.config/opencode/opencode.json');
@@ -1545,8 +1575,8 @@ const codexRpc = (cwd, all = false, closed = false) =>
       : {}),
     async open(seat, brief) {
       if (all) return this.under(seat, brief, this.how(seat, brief));
-      return (
-        await this.call('thread/start', {
+      const words = brief + (seat.files ? BY_HAND : ''),
+        how = {
           ephemeral: true,
           model: seat.model,
           cwd,
@@ -1564,15 +1594,27 @@ const codexRpc = (cwd, all = false, closed = false) =>
                 }
               : {}),
           },
-          baseInstructions: brief + (seat.files ? BY_HAND : ''),
-        })
-      ).thread.id;
+          baseInstructions: words,
+        };
+      if (!(seat.fork && seat.apart)) return (await this.call('thread/start', how)).thread.id;
+      const { thread } = await this.call('thread/fork', { threadId: seat.fork, excludeTurns: true, ...how });
+      await this.call('thread/inject_items', { threadId: thread.id, items: [said(words)] });
+      seat.forked?.();
+      return thread.id;
     },
     // The user's own list in Codex stays theirs. Codex leaves threads that hang under another one out of it, and keeps everything else about them: copies, helpers, long memory.
     // They all hang under one that nobody talks in. Without it (an older Codex) an agent gets an ordinary thread, as before.
     async under(seat, brief, how) {
       const fork = (threadId, more) =>
         this.call('thread/fork', { threadId, excludeTurns: true, ...how, ...more }).then(r => this.mine(r.thread.id));
+      // The user's own conversation stays free: hanging under it would keep them from deleting it. So this one is ordinary, with a name that says whose it is.
+      if (seat.fork && seat.apart) {
+        const id = await fork(seat.fork, {});
+        await this.call('thread/inject_items', { threadId: id, items: [said(brief)] });
+        await this.call('thread/name/set', { threadId: id, name: seat.apart }).catch(() => {});
+        seat.forked?.();
+        return id;
+      }
       if (seat.fork) return fork(seat.fork, { attachToSource: true }).catch(() => fork(seat.fork, {}));
       for (const anew of [false, true])
         try {
@@ -1844,6 +1886,26 @@ const unchatted = (cmd, args) => [
     ...args,
   ],
 ];
+// The same for an agent from the table that only looks. It may write what it keeps for itself, in its hidden folders, and nothing of the person's.
+const KEEPSAKES = [
+  ...['.ssh', '.aws', '.gnupg', '.docker', '.kube', '.zsh', '.oh-my-zsh', '.local/bin'],
+  ...['.config/gh', '.config/git', '.config/fish', '.claude', '.codex', '.cursor', '.kimi-code'],
+];
+export const watching = (cmd, args, cwd) => {
+  if (process.platform !== 'darwin') return [cmd, args];
+  const home = real(HOME),
+    dots = home.replace(/[.+()[\]]/g, '[$&]'),
+    at = l => l.map(x => path.join(HOME, x));
+  return [
+    '/usr/bin/sandbox-exec',
+    [
+      '-p',
+      `(version 1)(allow default)(deny file-write* ${under([HOME])})(allow file-write* (regex ${JSON.stringify(`^${dots}/[.][^/]+/`)}) ${under([...at(['Library/Caches', 'Library/Keychains', 'Library/Logs', 'Library/Application Support']), cwd])})(deny file-write* ${under([...at(KEEPSAKES), claude.briefs])})(allow file-write* ${under([cwd])})(deny file-read* ${under(chats())})`,
+      cmd,
+      ...args,
+    ],
+  ];
+};
 const acpRpc = (cwd, cmd, mode, env = {}, { all = false, args = ['acp'], pick = (_s, m) => m, closed = false } = {}) =>
   new Rpc({
     cwd,
@@ -1982,7 +2044,10 @@ const acpRpc = (cwd, cmd, mode, env = {}, { all = false, args = ['acp'], pick = 
       });
       for (
         let i = 0;
-        i < 6 && !t.cancelled && t.refused && (r.stopReason === 'cancelled' || (r.stopReason === 'end_turn' && t.rule));
+        i < 6 &&
+        !t.cancelled &&
+        t.refused &&
+        (r.stopReason === 'cancelled' || (r.stopReason === 'end_turn' && (t.rule || !t.text.trim())));
         i++
       ) {
         const why = t.rule
@@ -1999,9 +2064,11 @@ const acpRpc = (cwd, cmd, mode, env = {}, { all = false, args = ['acp'], pick = 
             },
           ],
         });
-      } // OpenCode ends its turn at a no
+      } // OpenCode ends its turn at a no, and some say nothing after one
       t.over();
-      r.stopReason === 'end_turn' ? t.resolve() : t.reject(new Error(`stopped (${r.stopReason})`));
+      // Cut short by its own limits, what it had written by then is still an answer.
+      const enough = /^max_/.test(r.stopReason) && t.text.trim();
+      r.stopReason === 'end_turn' || enough ? t.resolve() : t.reject(new Error(`stopped (${r.stopReason})`));
     },
     cancel(sessionId) {
       this.send({ method: 'session/cancel', params: { sessionId } });
@@ -2281,7 +2348,7 @@ export class Providers {
       this.warm.take(claudeKey(seat, this.cwd), seat, this.cwd, this.warm.guide).catch(() => {});
   }
   constructor(cwd) {
-    Object.assign(this, { cwd, shut: {}, others: [], keyed: new Map() });
+    Object.assign(this, { cwd, shut: {}, others: [], keyed: new Map(), added: new Map(), got: {}, stood: {} });
     claude.briefs = path.dirname(cwd);
     this.warm = new Warm(warmUp, path.join(claude.briefs, 'warm.json'));
     this.quick = new Quick(cwd);
@@ -2362,7 +2429,167 @@ export class Providers {
       clearTimeout(over);
     }
   }
+  /* ---------- agents from the table (agents.mjs), or a person's own ---------- */
+  onLost = _id => {}; // one of them turned out to be signed out
+  onModels = _id => {}; // one of them names other models than before
+  /** One the person has added. `models` are those it named last time, so that nobody waits for a slow start. */
+  put(id, a, models = null) {
+    this.drop(id);
+    this.added.set(id, a);
+    this.got[id] = { models, at: 0 };
+    this.rpc[id] = this.laid(id, a, this.cwd, false);
+    this.all[id] = this.laid(id, a, this.cwd, true);
+  }
+  laid(id, a, cwd, all) {
+    const mac = process.platform === 'darwin';
+    // Not where Cursor's settings lie: Grok reads those too, and the "room" in them takes the place of the real one.
+    if (cwd === this.cwd) mkdirSync((cwd = path.join(path.dirname(cwd), 'plain')), { recursive: true });
+    return lay(acpRpc(cwd, id, undefined, {}, { all }), a, {
+      all,
+      wrap: (cmd, args) => (!mac ? [cmd, args] : all ? unchatted(cmd, args) : watching(cmd, args, cwd)),
+      lost: () => {
+        if (!this.added.has(id) || this.stood[id]?.is === 'out') return;
+        this.stood[id] = { is: 'out', at: Date.now() };
+        this.onLost(id);
+      },
+    });
+  }
+  drop(id) {
+    this.added.delete(id);
+    delete this.got[id];
+    delete this.stood[id];
+    for (const l of [this.all, this.rpc])
+      for (const k of Object.keys(l))
+        if (k === id || k.startsWith(`${id} `)) {
+          l[k].kill();
+          delete l[k];
+        }
+  }
+  // A folder each, like Cursor: what goes wrong in one project does not end what goes on in another.
+  agentIn(id, folder) {
+    if (!folder) return this.all[id];
+    return (this.all[`${id} ${folder}`] ??= this.laid(id, this.added.get(id), folder, true));
+  }
+  /**
+   * Whether somebody is signed in to one of them. It answers from what it knows and looks again beside that, because looking means starting it.
+   * Throws while that is not known yet. `hurry`: somebody is signing in right now. One that cannot start at all counts as signed in: why it does not start is then told with its models.
+   */
+  async standing(id, hurry = false) {
+    const k = (this.stood[id] ??= { is: null, at: 0 }),
+      good = k.is === 'in' && !hurry ? 10 * 60_000 : hurry ? 5000 : 60_000;
+    if (!k.going && (!k.is || Date.now() - k.at > good))
+      k.going = this.stands(id, hurry && k.is === 'out')
+        .then(
+          is => {
+            k.is = is;
+          },
+          () => {},
+        )
+        .finally(() => {
+          k.at = Date.now();
+          k.going = null;
+        });
+    if (k.going && (!k.is || hurry)) await within(this.patience ?? 5000, 'still starting', k.going).catch(() => {});
+    if (!k.is) throw new Error('It has not answered yet.');
+    return k.is === 'in';
+  }
+  async stands(id, anew) {
+    const r = this.rpc[id];
+    if (anew && !r.turns.size) r.renew(); // it still knows the old state
+    try {
+      const is = await steady(() => r.standing());
+      if (is !== 'maybe') return is;
+      await this.word(id);
+      return 'in';
+    } catch (e) {
+      if (signedOut(e)) return 'out';
+      if (e.late) throw e;
+      return 'in';
+    }
+  }
+  /** Whether a command somebody typed really is an agent. Wanting a sign-in first is fine, not answering is not. */
+  async tryOut(id) {
+    const r = this.rpc[id],
+      name = this.added.get(id).name;
+    let is = 'out';
+    try {
+      is = await within(
+        150_000,
+        `${name} does not answer. Does that command start it as an ACP agent?`,
+        steady(() => r.standing()),
+      );
+      if (is === 'maybe') {
+        await this.word(id);
+        is = 'in';
+      }
+    } catch (e) {
+      if (!signedOut(e))
+        throw /process stopped|before it was done/.test(e.message)
+          ? new Error(`${name} started and stopped again. Does that command start it as an ACP agent?`)
+          : e;
+    }
+    this.stood[id] = { is, at: Date.now() };
+  }
+  /** One word through it. Some open a conversation for anybody and only say at the first message that nobody is signed in. */
+  async word(id) {
+    const a = this.agent({ provider: id, model: '', effort: '', fast: false, own: true }, 'Answer with one word.'),
+      over = setTimeout(() => a.abort(), 60_000);
+    try {
+      await a.turn('Say hi.', () => {});
+    } finally {
+      clearTimeout(over);
+    }
+  }
+  /** What it offers. Known ones at once, and asked for again beside that: only the first time does somebody wait. */
+  async offers(id) {
+    const g = this.got[id],
+      r = this.rpc[id];
+    if (!g || !r) throw new Error('It was taken out');
+    if (!g.going && Date.now() - g.at > 60_000)
+      g.going = steady(() => r.models())
+        .then(
+          models => {
+            const other = !!g.error || JSON.stringify(g.models) !== JSON.stringify(models);
+            Object.assign(g, { models, error: null });
+            return other;
+          },
+          e => {
+            const other = !g.error;
+            g.error = e;
+            return other;
+          },
+        )
+        .then(other => {
+          Object.assign(g, { at: Date.now(), going: null });
+          if (this.got[id] !== g) return;
+          if (g.told && other) this.onModels(id);
+        });
+    try {
+      if (!g.models && !g.error) await within(ASK_MS, 'it is still starting', g.going);
+    } finally {
+      g.told = true; // whoever asked has an answer now, so a better one is news
+    }
+    if (g.error) throw g.error;
+    return g.models;
+  }
+  /** Somebody signed in or out of it, or it has a newer version: what is known about it does not count any more. */
+  anew(id) {
+    delete this.stood[id];
+    if (this.got[id]) this.got[id].at = 0;
+    for (const [k, r] of [...Object.entries(this.rpc), ...Object.entries(this.all)])
+      if ((k === id || k.startsWith(`${id} `)) && !r.turns.size) r.renew();
+  }
+  /** Everything known about them is asked for again. */
+  afresh() {
+    for (const g of Object.values(this.got)) g.at = 0;
+    for (const k of Object.values(this.stood)) k.at = 0;
+  }
   agent(seat, brief) {
+    if (this.added.has(seat.provider)) {
+      const id = seat.provider;
+      if (seat.closed) return new Outside(this.added.get(id).name);
+      return new RpcAgent(seat.full && seat.permit ? this.agentIn(id, seat.folder) : this.rpc[id], seat, brief);
+    }
     if (seat.full && seat.permit)
       return seat.provider === 'claude'
         ? new ClaudeAgent(seat, brief, this.cwd, this.warm)
@@ -2507,6 +2734,9 @@ export class Providers {
     const load = {
       ...Object.fromEntries(Object.entries(tools).filter(([id]) => on.includes(id))),
       ...Object.fromEntries(
+        [...this.added.keys()].filter(id => on.includes(id)).map(id => [id, () => this.offers(id)]),
+      ),
+      ...Object.fromEntries(
         keys.map(k => [
           k.id,
           async () => {
@@ -2525,6 +2755,7 @@ export class Providers {
       cursor: 'Cursor',
       kimi: 'Kimi',
       opencode: 'OpenCode',
+      ...Object.fromEntries([...this.added].map(([id, a]) => [id, a.name])),
       ...Object.fromEntries(keys.map(k => [k.id, k.name])),
     };
     return Promise.all(
@@ -2554,6 +2785,7 @@ export class Providers {
     }));
   }
   async efforts(id, model) {
+    if (this.added.has(id)) return this.rpc[id].effortsOf(model);
     await this.rpc[id].ensure();
     const e = (await this.rpc[id].session(model)).efforts();
     this.rpc[id].quiet();
@@ -2576,7 +2808,7 @@ export class Providers {
             model: other.model,
             effort: other.effort,
             fast: other.fast,
-            closed: process.platform === 'darwin',
+            closed: process.platform === 'darwin' && !this.added.has(other.provider),
             own: true,
             thread: other.thread,
           },

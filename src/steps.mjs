@@ -12,6 +12,7 @@ import { looks } from './looks.mjs';
 import { edited, endsLike, inside, plainEnds } from './native.mjs';
 import { HOME, placeOf, shortPath as short } from './platform.mjs';
 import { SECRET, redact } from './redact.mjs';
+import { closesAll, refusal } from './closes.mjs';
 import { ITSELF, aimsHere, fileRisks, reach, risks } from './risks.mjs';
 import { NOT_FOR_THEM, sh } from './programs.mjs';
 import { clean } from './text.mjs';
@@ -108,6 +109,8 @@ const STEPS = {
     const command = need(a.command, 'which command to run', 8000),
       dir = placeOf(a.folder || t.meta.folder);
     if (!(await stat(dir).catch(() => null))?.isDirectory()) throw new Error(`There is no folder ${short(dir)}.`);
+    const all = await closesAll(command, { cwd: dir });
+    if (all) throw new Error(refusal(all));
     return {
       act: aCommand(desk, t, command, dir),
       go: job => desk.run(command, dir, job, act, t, ['asked', 'away'].includes(a.screen) ? a.screen : null),
@@ -150,12 +153,29 @@ const STEPS = {
       go: stoppable(signal => desk.browser(`${t.id} ${by}`).call('run', { code, timeout: 240_000 }, signal)),
     };
   },
-  async apps(desk, { t, a }) {
-    const { links } = desk;
+  async apps(desk, { t, by, a }) {
+    const { links, answers } = desk,
+      who = t.seat(by)?.provider;
     if (!links || t.guest())
       throw new Error("The user's own apps are not used in a thread they share with someone else.");
-    if (!a.app || !a.tool || a.args === undefined) return { text: links.help(a.app, a.tool) };
-    const p = links.plan(a.app, a.tool, a.args),
+    if (a.more) return { text: '', ...answers.more(t.id, a.more) };
+    if (a.app && a.read) {
+      const x = links.find(a.app, who),
+        uri = String(a.read).slice(0, 4000);
+      return {
+        act: {
+          kind: 'tool',
+          app: x.name,
+          tool: `${x.name}/read`,
+          title: `${x.name}: open ${redact(uri).slice(0, 120)}`,
+          detail: '',
+          reads: true,
+        },
+        go: stoppable(async signal => answers.opened(t.id, await links.read(x.id, uri, signal), x.name)),
+      };
+    }
+    if (!a.app || !a.tool || a.args === undefined) return { text: links.help(a.app, a.tool, who) };
+    const p = links.plan(a.app, a.tool, a.args, who),
       detail = redact(JSON.stringify(p.args, null, 1));
     return {
       act: {
@@ -167,7 +187,12 @@ const STEPS = {
         ...(p.reads ? { reads: true } : {}),
         warn: [...new Set([...p.warn, ...(SECRET.test(detail) ? ['Touches passwords or keys'] : [])])],
       },
-      go: stoppable(signal => links.call(p.id, p.tool, p.args, signal)),
+      go: stoppable(async signal =>
+        answers.shape(t.id, await links.call(p.id, p.tool, p.args, signal, p.reads), {
+          app: p.app,
+          read: uri => links.read(p.id, uri, signal),
+        }),
+      ),
     };
   },
   device: deviceStep,
@@ -295,6 +320,11 @@ export async function ofTheirOwn(desk, t, by, q) {
     const dir = placeOf(q.cwd || t.meta.folder),
       command = String(q.command ?? '').slice(0, 8000);
     if (!command.trim()) return { no: 'There was no command.' };
+    const all = await closesAll(command, { cwd: dir });
+    if (all) {
+      aside(refusal(all));
+      return { no: refusal(all) };
+    }
     const wait = desk.work?.idles?.(t, by, command);
     if (wait && !q.deaf) return { no: wait };
     aside(wait);

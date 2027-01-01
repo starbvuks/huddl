@@ -11,6 +11,8 @@ import { readBytes } from './reply.mjs';
 /** @typedef {import('./get.mjs').Ask} Ask */
 
 /** Lets the user read what went wrong as it is: it is about what they asked for, not a fault. */
+/** Conversations from outside belong to the thread itself, and only while nobody else is in it. */
+export const hasBringin = t => !t.guest() && !t.meta.room && !t.meta.side && !t.meta.dm;
 export const plainly =
   (route, code = 409) =>
   async (/** @type {Ask} */ ask) => {
@@ -54,17 +56,23 @@ export const POST = {
     if (!t) return end(404, 'Not found');
     t.commit({ t: 'mem', add: [], gone: b.id === 'all' ? t.mem.items.map(n => n.id) : [String(b.id)] });
   },
-  '/api/links': async ({ app: { links }, b, json, end }) => {
+  '/api/links': async ({ app: { links, found }, b, json, end }) => {
     const id = String(b.id ?? '');
-    if (b.do === 'add') for (const x of b.paste ? pasted(String(b.paste).slice(0, 60_000)) : [b]) await links.add(x);
+    if (b.do === 'add')
+      for (const x of b.paste ? pasted(String(b.paste).slice(0, 60_000)) : [b])
+        await links.add({ name: x.name, url: x.url, command: x.command, args: x.args, keys: x.keys });
+    else if (b.do === 'bring') await found.bring(b.ids);
+    else if (b.do === 'key') await links.key(id, b.keys);
+    else if (b.do === 'who') await links.allow(id, b.who);
     else if (b.do === 'drop') await links.drop(id);
     else if (b.do === 'turn') await links.turn(id, b.on);
     else if (b.do === 'signin') await links.signin(id);
     else if (b.do === 'again') {
+      links.calm(id);
       await links.close(id);
       await links.start(id).catch(() => {});
     } else return end(400, 'Nothing to do.');
-    return json({ links: links.view(), known: KNOWN });
+    return json({ ...links.now(), known: KNOWN });
   },
   '/api/skills': async ({ app, b, json }) => {
     const off = new Set(app.settings.now.skillsOff ?? []);
@@ -96,6 +104,20 @@ export const POST = {
     app.loadCatalog().catch(() => {});
     return json(app.keys.view());
   }, 400),
+  '/api/agents': plainly(async ({ app, b, json, end }) => {
+    const { agents, providers, setup } = app;
+    let id = String(b.id ?? '');
+    if (b.do === 'add') {
+      agents.add(id);
+      setup.connect(id); // straight on: installed where it is missing, then its sign-in
+    } else if (b.do === 'own') id = await agents.own({ name: b.name, line: b.line }, x => providers.tryOut(x));
+    else if (b.do === 'remove') {
+      agents.remove(id);
+      app.loadCatalog(true).catch(() => {});
+    } else return end(400, 'Bad request');
+    if (b.do === 'own') app.loadCatalog(true).catch(() => {});
+    return json({ id, list: agents.view() });
+  }, 400),
   '/api/setup': async ask => {
     const { app, b, json, end } = ask,
       { setup } = app,
@@ -109,6 +131,7 @@ export const POST = {
         return void setup.byCode(id);
       case 'update':
         app.providers.renew(); // what runs keeps its own file busy on Windows
+        app.providers.afresh();
         return void setup.update(id);
       case 'leave':
         return void setup.leave(id);
@@ -123,6 +146,7 @@ export const POST = {
       case 'check':
         await refresh();
         app.providers.renew();
+        app.providers.afresh();
         app.measure(true).catch(() => {});
         return json(await app.loadCatalog(true));
       case 'ready':

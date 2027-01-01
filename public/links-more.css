@@ -1,0 +1,66 @@
+/* What Settings, Apps needs only once it is open. The rest of it is in app.css. */
+.lkHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+#apps .lkHead h3 {
+  flex: 1;
+  margin: 0;
+}
+.lkHead + .lede {
+  margin-top: 6px;
+}
+@media (max-width: 560px) {
+  #apps .srow {
+    flex-wrap: nowrap;
+  }
+  /* no pointer to ask for the rest with */
+  #apps .cut2 {
+    -webkit-line-clamp: 5;
+  }
+}
+.lkAll {
+  margin-top: 8px;
+}
+.lkNote {
+  margin: 8px 2px 0;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+.lkWho {
+  display: grid;
+  gap: 2px;
+  margin: 12px 0 4px;
+}
+.lkWho label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 6px 0;
+  color: var(--text);
+  font-size: 13.5px;
+}
+.lkWho input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.lkWho [type="radio"] {
+  border-radius: 50%;
+}
+.lkThese {
+  padding-left: 24px;
+  max-height: 40vh;
+  overflow: auto;
+  transition: opacity 0.12s;
+}
+.lkThese[inert] {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lkThese {
+    transition: none;
+  }
+}

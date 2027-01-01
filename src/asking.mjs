@@ -1,5 +1,6 @@
 // The user gets each question once, from whoever is best placed to ask it.
 // Models write at the same time, so none of them can know that another is just asking the same. The room can: before a message with a question goes out, it shows the writer what the user has been asked meanwhile, and the writer decides in one line.
+import { spoke } from './brought.mjs';
 import { already, askBlocks, openAsks } from '../public/asks.js';
 import { soul } from './rooms.mjs';
 const TRIES = 2,
@@ -46,7 +47,7 @@ export function asked(t, id, began) {
   const me = soul(t, t.seat(id)),
     out = [];
   for (const x of around(t, id)) {
-    const said = x.messages.findLast(m => m.from === 'user')?.n ?? 0,
+    const said = x.messages.findLast(spoke)?.n ?? 0,
       open = new Set(openAsks(x.messages, x.skipped).map(m => m.n));
     for (const m of x.messages.slice(-BACK)) {
       if (!theirs(m) || m.instead || (x.seat(m.from) ? soul(x, x.seat(m.from)) : m.from) === me) continue;
@@ -56,7 +57,7 @@ export function asked(t, id, began) {
       if (!q || (!lately && q.cards.length && !open.has(m.n))) continue;
       const reply =
         x.messages.find(a => a.reply?.n === m.n) ??
-        (q.cards.length ? null : x.messages.find(a => a.from === 'user' && a.n > m.n));
+        (q.cards.length ? null : x.messages.find(a => spoke(a) && a.n > m.n));
       out.push({
         x,
         m,
@@ -171,7 +172,7 @@ export function heardBack(t, m) {
     for (const a of q.also ?? []) {
       if (!a.room || a.told) continue;
       const card = askBlocks(q.text).length > 0,
-        next = () => !t.messages.some(x => x.from === 'user' && x.n > q.n && x.n < m.n);
+        next = () => !t.messages.some(x => spoke(x) && x.n > q.n && x.n < m.n);
       if (m.reply ? m.reply.n !== q.n : card || !next()) continue;
       a.told = true;
       t.kin?.()

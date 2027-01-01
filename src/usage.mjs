@@ -100,6 +100,8 @@ export function fromCursor(text, now = new Date()) {
     d = day && new Date(`${day} ${now.getFullYear()}`);
   if (d && now - d > 864e5) d.setFullYear(d.getFullYear() + 1);
   const resets = d && !Number.isNaN(+d) ? { resets: d.toISOString() } : {};
+  // Its page says 'Monthly plan' over a plan that starts over every seven days, so the day counts and not that word.
+  const whole = d && d - now <= 8 * 864e5 ? 'This week' : 'This month';
   const plan = t.match(/Usage •\s*(\S[^\n]*?)(?:\s{2,}|\n)/)?.[1],
     parts = [
       ['Auto', 'Cursor’s own pool'],
@@ -108,10 +110,20 @@ export function fromCursor(text, now = new Date()) {
       .filter(([k]) => n(k) !== undefined && +n(k) !== +n('Included'))
       .map(([k, label]) => ({ label, used: pct(+n(k)), ...resets }));
   return {
-    limits: [{ label: 'This month', used: pct(+n('Included')), ...resets }, ...parts],
+    limits: [{ label: whole, used: pct(+n('Included')), ...resets }, ...parts],
     ...(plan ? { plan: `Cursor ${plan}` } : {}),
   };
 }
+const LONG = 8 * 864e5;
+/** The last days of a month are not a week: what was seen to have more than eight days to go is a month until that very end. Only that counts, never what it was called before. */
+export const steady = (limits = [], before = [], at = Date.now(), now = Date.now()) =>
+  limits.map(l => {
+    const days = l.resets && /^This (?:week|month)$/.test(l.label) ? Date.parse(l.resets) : 0;
+    if (!days) return l;
+    const long =
+      days - now > LONG || before.some(b => b.resets === l.resets && (b.long || days - Date.parse(at) > LONG));
+    return long ? { ...l, label: 'This month', long } : l;
+  });
 export function fromOpenCode(d) {
   const go = d?.data?.go;
   return {
@@ -329,7 +341,11 @@ export class Usage {
     return (this.going[id] = this.ask[id]()
       .then(u => {
         if (!u.limits?.length && this.now[id]?.limits?.length) throw new Error('No numbers this time');
-        this.now[id] = { ...u, at: new Date().toISOString() };
+        this.now[id] = {
+          ...u,
+          limits: id === 'cursor' ? steady(u.limits, this.now[id]?.limits, this.now[id]?.at) : u.limits,
+          at: new Date().toISOString(),
+        };
         delete this.dark[id];
         this.missed[id] = u.limits?.length || !u.page ? 0 : (this.missed[id] ?? 0) + 1;
         this.keep();

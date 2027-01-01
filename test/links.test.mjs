@@ -183,13 +183,13 @@ test('signing in once is enough, nothing secret reaches a page or the disk, and 
   const y = await l.add({ url: a.url, keys: { Authorization: 'hidden-token-1' } });
   await until(() => y.state === 'ready');
   const z = await l.add({ url: a.url, keys: { Authorization: 'wrong' } });
-  await until(() => z.state === 'failed');
+  await until(() => z.state === 'key');
   assert.match(z.why, /did not accept the key/);
   await l.drop(y.id);
   await l.drop(z.id);
   const again = await new Links({ data, vault, port: 1 }).load();
   t.after(() => again.end());
-  assert.match(again.says(), /Tracker: list_issues/);
+  assert.match(again.says(), /Tracker: list issues/);
   assert.match((await again.call(x.id, 'create_issue', {})).content[0].text, /create_issue/);
   await again.turn(x.id, false);
   assert.equal(again.says(), '');
@@ -222,6 +222,78 @@ test('a program on this computer works too, gets its key, and says what is wrong
   await until(() => !l.live.has(x.id));
   assert.equal((await l.call(x.id, 'hi', {})).content[0].text, 'hi 4', 'started again by itself');
   assert.ok(!JSON.stringify(l.view()).includes('abcd'));
+});
+// A program that dies when told to, and counts its lives in a file.
+const MORTAL = `import { createInterface } from 'node:readline';
+import { appendFileSync, readFileSync } from 'node:fs';
+const [, , log] = process.argv; appendFileSync(log, 'x'); const life = readFileSync(log, 'utf8').length;
+if (process.env.SICK && life > 1 && life < 3) process.exit(1);
+createInterface({ input: process.stdin }).on('line', s => { const m = JSON.parse(s); if (m.id === undefined) return;
+if (m.method === 'tools/call' && life === 1) process.exit(1);
+console.log(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: m.method === 'initialize' ? { protocolVersion: m.params.protocolVersion, capabilities: { tools: {}, resources: {} }, serverInfo: { name: 'x', version: '1' }, instructions: 'Keeps tides. Never sleeps.' } : m.method === 'tools/list' ? { tools: [{ name: 'look', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } }, { name: 'make', inputSchema: { type: 'object' } }] } : m.method === 'resources/read' ? { contents: [{ uri: m.params.uri, text: 'behind it' }] } : { content: [{ type: 'text', text: 'life ' + life }] } })); });`;
+test('one that dies is started again without a word, and nothing is done twice', { skip: built }, async t => {
+  const data = await place(t),
+    file = path.join(data, 'mortal.mjs'),
+    l = await new Links({ data, vault: new Vault({ data, store: store() }), port: 1, again: [30, 30] }).load();
+  t.after(() => l.end());
+  await writeFile(file, MORTAL);
+  const up = async (name, keys) => {
+    const x = await l.add({ name, command: process.execPath, args: [file, path.join(data, name)], keys });
+    await until(() => x.state === 'ready');
+    return x;
+  };
+  const a = await up('reads');
+  assert.equal(l.says(), '- reads: Keeps tides.', 'what it says of itself, in one sentence');
+  assert.equal((await l.call(a.id, 'look', {}, undefined, true)).content[0].text, 'life 2', 'looking again is safe');
+  assert.equal((await l.read(a.id, 'x://1'))[0].text, 'behind it');
+  const b = await up('makes');
+  await assert.rejects(l.call(b.id, 'make', {}, undefined, false), /Look whether it happened/);
+  assert.equal((await l.call(b.id, 'make', {})).content[0].text, 'life 2');
+  const c = await up('sick', { SICK: '1' });
+  await assert.rejects(l.call(c.id, 'look', {}, undefined, true));
+  await until(() => c.state === 'ready');
+});
+test('a key can be given later, and one inside an address or a command stays out of sight', {
+  skip: built,
+}, async t => {
+  const data = await place(t),
+    a = await app(t, { open: true }),
+    vault = new Vault({ data, store: store() }),
+    l = await new Links({ data, vault, port: 1 }).load(),
+    KEY = 'made0up1secret2value3here';
+  t.after(() => l.end());
+  const x = await l.add({ name: 'Keyed', url: `${a.url}?key=${KEY}` });
+  await until(() => x.state === 'ready');
+  assert.equal(x.url, a.url);
+  const y = await l.add({ name: 'Later', url: `${a.url}?key=$\{MY_KEY}`, lacks: ['MY_KEY'] });
+  assert.equal(y.state, 'key');
+  assert.deepEqual(l.view()[1].lacks, ['MY_KEY']);
+  await assert.rejects(l.call(y.id, 'list_issues', { team: 'A' }), /needs a key from the user/);
+  await assert.rejects(l.key(y.id, {}), /Fill in/);
+  await l.key(y.id, { MY_KEY: KEY });
+  await until(() => y.state === 'ready');
+  const text = JSON.stringify(l.view()) + (await readFile(path.join(data, 'links.json'), 'utf8'));
+  assert.ok(!text.includes(KEY));
+  const wants = await app(t),
+    z = await l.add({ name: 'Wants', url: wants.url, keys: { Authorization: 'old' } });
+  await until(() => z.state === 'key');
+  await l.key(z.id, { Authorization: 'hidden-token-1' });
+  await until(() => z.state === 'ready');
+});
+test('an app can be for chosen agents only', async t => {
+  const data = await place(t),
+    l = new Links({ data, vault: new Vault({ data, store: store() }), port: 1 });
+  l.items = [
+    { id: 'a', name: 'Tracker', url: 'https://x.dev/mcp', on: true, state: 'ready', tools: TOOLS },
+    { id: 'b', name: 'OpenUI', url: 'https://openui.lol/api/mcp', on: true, state: 'ready', tools: TOOLS },
+  ];
+  await l.allow('a', ['codex', 'codex', '']);
+  assert.match(l.says('codex'), /Tracker/);
+  assert.match(l.says('claude'), /^- OpenUI: .*before you design/);
+  assert.throws(() => l.help('Tracker', '', 'claude'), /There is: OpenUI/);
+  assert.throws(() => l.plan('Tracker', 'create_issue', {}, 'claude'), /Nothing by that name/);
+  await l.allow('a', []);
+  assert.match(l.says('claude'), /Tracker/);
 });
 test('one tool for every model: reading goes ahead, changing asks, and never in a thread shared with a guest', async t => {
   const data = await place(t),
@@ -264,7 +336,7 @@ test('one tool for every model: reading goes ahead, changing asks, and never in 
         (room.acts.find(x => x.id === r.act.id).state === 'waiting' ? 'waits' : (await r.job.done).content[0].text)
       );
     };
-  assert.match(await go({}), /Tracker: list_issues, create_issue/);
+  assert.match(await go({}), /Tracker: list issues, create issue/);
   assert.match(await go({ app: 'tracker' }), /create_issue \(changes things\)/);
   assert.match(await go({ app: 'Tracker', tool: 'list_issues' }), /"team"/);
   await assert.rejects(go({ app: 'Tracker', tool: 'list_issues', args: {} }), /also needs: team/);
@@ -281,7 +353,10 @@ test('one tool for every model: reading goes ahead, changing asks, and never in 
   assert.equal(await go({ app: 'Tracker', tool: 'delete_issue', args: {}, why: 'x' }), 'fine');
   assert.equal(calls.length, 3);
   const listed = async () => (await handTools(desk, room)).find(x => x.name === 'apps');
-  assert.match((await listed()).description, /Tracker: list_issues/);
+  assert.ok(
+    !(await listed()).description.includes('Tracker'),
+    'the list is in the messages, where every model sees it',
+  );
   room.meta.guest = { name: 'Dad' };
   await assert.rejects(go({}), /share/);
   assert.equal(await listed(), undefined);

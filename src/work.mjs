@@ -3,7 +3,9 @@
 // - What is finished comes in at once, so whatever needs it starts at once. Nobody stands at a gate.
 // - Whoever is free reads what came in while the others still build. What they find is one job of its own, never a way back and forth.
 // - When everything is in, two people look at the whole, each from another side, while the lead puts it together. All they find goes to the lead in one go, who knows what was asked and decides. That is the last round.
-import { because } from './ahead.mjs';
+import { LOOK, designer, leave, together } from './taste.mjs';
+import { SIDE_MIN, told } from './score.mjs';
+import { because, idea } from './ahead.mjs';
 import { news } from './together.mjs';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -124,7 +126,10 @@ export class Work {
   }
   mine(t, id) {
     const me = soul(t, t.seat(id));
-    return this.live(t).filter(j => j.by === me && j.state === 'doing');
+    // What only waits for the ground comes last: the first one is always what they are at.
+    return this.live(t)
+      .filter(j => j.by === me && j.state === 'doing')
+      .toSorted((a, b) => Number(!!a.rests) - Number(!!b.rests));
   }
   name(t, id) {
     return this.rooms.people(t).find(p => p.id === id)?.seat.name ?? 'Someone';
@@ -205,8 +210,17 @@ export class Work {
   }
   // What has to be in place first. A job that was dropped holds nobody up.
   waits(t, j) {
-    const l = (j.after ?? []).map(id => this.jobs(t).find(x => x.id === id)).filter(x => x && LIVE.includes(x.state));
+    const l = (j.after ?? [])
+      .map(id => this.jobs(t).find(x => x.id === id))
+      .filter(
+        x => x && LIVE.includes(x.state) && !(j.role === 'share' && (x.agreed || (j.early && x.role === 'ground'))),
+      );
     return l.length === 1 && this.tried(l[0]) && this.copies && !j.bet ? [] : l;
+  }
+  // The user wants one person on it, and that one is at something else. It waits for them, and for nobody else.
+  kept(t, j) {
+    const s = j.named && j.for && this.here(t, j.for) && t.meta.seats.find(s => soul(t, s) === j.for);
+    return !!s && !this.idle(t, s);
   }
   // Made, and only being tried by Huddl: the next one starts on top of it instead of waiting for that.
   tried(x) {
@@ -437,6 +451,8 @@ export class Work {
   }
   // Something made for somebody is in: they hear it where they are, in the middle of their work.
   brought(t, j) {
+    if (j.role === 'ground' && j.agreed) this.meet(t, j);
+    if (j.role === 'share') this.rooms.top(t).crews?.landed(j);
     const on = j.beside && this.jobs(t).find(x => x.id === j.beside),
       r = on?.by && on.state === 'doing' ? this.rooms.threads.get(on.room) : null,
       s = r?.meta.seats.find(s => soul(r, s) === on.by);
@@ -445,6 +461,71 @@ export class Work {
         s.id,
         `"${j.title}" by ${this.name(t, j.by)} is in${j.commit ? `, commit ${j.commit}` : ''}${j.result ? `: ${clean(j.result, 300)}` : ''}.${on.copy && j.commit ? ` It is in ${on.copy.root}: merge it into your copy when it suits you.` : ''}`,
       );
+    else if (on?.role === 'ground') this.connect(t, j, on);
+  }
+  // Made for all of it, and whoever laid the ground is through: without a word it would lie there and nobody would use it. Who makes the first screen connects it, or else somebody who is still making one.
+  connect(t, j, ground) {
+    const shares = this.live(t).filter(
+        x => x.role === 'share' && x.state === 'doing' && x.by && x.by !== j.by && x.after?.includes(ground.id),
+      ),
+      x = shares.find(x => x.front) ?? shares[0],
+      r = x && this.rooms.threads.get(x.room),
+      s = r?.meta.seats.find(s => soul(r, s) === x.by);
+    if (s)
+      r.whisper(
+        s.id,
+        `"${j.title}" by ${this.name(t, j.by)} is in${j.commit ? `, commit ${j.commit}` : ''}${j.result ? `: ${clean(j.result, 300)}` : ''}. Whoever laid the ground is through with it, so connecting it is yours: take it into your copy, let the product really use it instead of what stood there until now, and see it on your screen.`,
+      );
+  }
+  // What was made on the side for all of it, for the first who goes through it like a user.
+  sides(t, j) {
+    const all = this.jobs(t).filter(x => x.n === j.n),
+      ground = all.find(x => x.role === 'ground' && x.all === j.all),
+      l = ground ? all.filter(x => x.beside === ground.id && x.state === 'done' && !x.look) : [];
+    return l.length && all.find(x => x.role === 'walk' && x.all === j.all)?.id === j.id
+      ? ` Made on the side for all of it: ${l.map(x => `"${x.title}" by ${this.name(t, x.by)}${x.result ? ` (${clean(x.result, 200)})` : ''}`).join('; ')}. See first that the product really uses each of them. One that nobody connected you connect now.`
+      : '';
+  }
+  // Finished as far as it goes, and only waiting to be tried on the ground: that is nobody being stuck.
+  rests(t, j) {
+    return !!j.rests && this.live(t).some(x => x.id === j.rests);
+  }
+  // The ground a part has to be tried on, while it is still being laid.
+  unlaid(t, j) {
+    const g = j.role === 'share' && this.live(t).find(x => x.role === 'ground' && j.after?.includes(x.id));
+    return g && !this.tried(g) ? g : null;
+  }
+  // They saved their part and ended their turn, because it can only be tried once the ground is there. It stays theirs, and they get the next one meanwhile.
+  async shelve(t, j) {
+    const s = await this.copies.state(j.copy).catch(() => null),
+      now = this.jobs(t).find(x => x.id === j.id),
+      ground = now && this.unlaid(t, now);
+    if (!s?.ahead || s.loose || !ground || now.state !== 'doing' || now.by !== j.by) return false;
+    this.save(t, { ...now, rests: ground.id });
+    this.deal(t);
+    return true;
+  }
+  // One part may wait for the ground while they make another, never two.
+  open(t, id) {
+    const has = this.mine(t, id);
+    return has.length < 2 && has.every(j => this.rests(t, j));
+  }
+  // Everybody began by the agreement. Now what it speaks of is there, and it goes into each copy without anybody asking.
+  async meet(t, ground) {
+    for (const { id } of this.live(t).filter(j => j.role === 'share' && j.after?.includes(ground.id))) {
+      const now = () => this.jobs(t).find(x => x.id === id);
+      let j = now();
+      if (j?.state !== 'doing' || !j.by) continue;
+      const m = j.copy ? await this.copies.meet(j.copy).catch(() => null) : { files: [] };
+      j = now();
+      if (j?.state !== 'doing' || !j.by) continue;
+      if (m?.base && j.copy) j = this.save(t, { ...j, copy: { ...j.copy, base: m.base } });
+      this.rooms.tell(
+        t,
+        j.by,
+        `For your part "${j.title}": the ground is there${ground.commit ? `, commit ${ground.commit.slice(0, 12)}` : ''}${m && !m.clash ? (j.copy ? ', and already in your copy' : '') : `, but it does not fit into your copy by itself: commit what you have, then run git merge ${m?.head?.slice(0, 12) ?? ground.commit ?? ''} in ${j.copy.path}`}. ${clean(ground.result, 600)}\nHold what you have against it, use the shared things from there and take out anything you made in their place. Then try it for real and go on.${this.live(t).filter(x => x.by === j.by && x.state === 'doing').length > 1 ? ' If you are in the middle of your other part, finish that first.' : ''}`,
+      );
+    }
   }
   // Who stands beside whoever makes something big, so they lean on them instead of doing it all alone.
   hands(j) {
@@ -468,6 +549,19 @@ export class Work {
   bar() {
     return ' The others make pieces so that your time goes into the thing itself, not so that it is over sooner. The measure is the best of its kind: whoever sees both picks this one. Give it what only this one has, made for it: its own drawings, type, colours and words, out of what it is about. Within the first few minutes commit a whole first version, plain where it has to be: the user watches it grow. Then go on from there, a commit at every step that shows. Then open it whole, in every size it will be seen in, name for yourself the weakest part and make that part again; do so until nothing is left you would want to excuse. Only then call it done.';
   }
+  // A look nobody has seen until it is finished is an hour lost when it is not what they meant.
+  sight(j) {
+    return j.eye && !j.small && !j.beside
+      ? '\nThe user judges this by looking at it. Within the first ten minutes put a picture of it in front of them with the tool canvas, as far as it is, with one sentence on where you are taking it, and go on without waiting. When it is a whole new look, or they were let down by the last one, show two or three clearly different directions that way first, begin with the one you believe in, and change over the moment they pick another. What they liked before stays, unless they said otherwise.' +
+          (j.taste ? LOOK : '')
+      : this.styled(j);
+  }
+  // Somebody else designs: said once, in the job, so nobody talks about it.
+  styled(j) {
+    const r = !j.beside && !j.look && !j.eye && !j.role && this.rooms.threads.get(j.room),
+      s = r && designer(r, this.rooms.top(r));
+    return s && j.by && soul(r, s) !== j.by ? leave(s.name) : '';
+  }
   aimed(j) {
     const t = this.rooms.threads?.get(j.room);
     return !!t && !j.look && !j.beside && this.jobs(t).some(x => x.beside === j.id && x.state !== 'dropped');
@@ -490,11 +584,13 @@ export class Work {
       const r = this.rooms.threads.get(j.room),
         on = r && this.jobs(r).find(x => x.id === j.beside),
         who = on?.by && this.name(r, on.by);
-      return ` ${who ?? 'Somebody'} makes "${on?.title ?? 'the thing it is for'}" at this moment and uses this as soon as it is there, so be quick: minutes, not an hour. What the user asked for:\n<<<\n${(on?.words ?? '').slice(0, 4000)}\n>>>\nMake only this, in new files of your own that are easy to find and to use, true and complete enough to use as it is. ${j.kind === 'facts' ? 'Every figure with where it comes from; leave out what you cannot show.' : j.kind === 'pictures' ? 'Real ones, of what is really there, with nothing private in them; put them on the canvas too, so everyone sees them.' : j.kind === 'look' ? 'Look at the real thing, not at what you remember, and boil it down to what to take from it.' : ''} Do not touch their files, and do not wait for them.`;
+      return ` ${who ?? 'Somebody'} makes "${on?.title ?? 'the thing it is for'}" at this moment and uses this as soon as it is there, so be quick: minutes, not an hour. What the user asked for:\n<<<\n${(on?.words ?? '').slice(0, 4000)}\n>>>\nMake only this, in new files of your own that are easy to find and to use, true and complete enough to use as it is. ${j.kind === 'facts' ? 'Every figure with where it comes from; leave out what you cannot show.' : j.kind === 'pictures' ? 'Real ones, of what is really there, with nothing private in them; put them on the canvas too, so everyone sees them.' : j.kind === 'look' ? 'Look at the real thing, not at what you remember, and boil it down to what to take from it.' : ''} Do not touch their files, and do not wait for them.${j.minutes ? ` You have ${j.minutes} minutes, because whole screens wait for you: begin with the few that are seen first, commit each lot as soon as it can be used, and call it done when the time is over. What is still missing goes into result, one line each.` : ''}`;
     }
     if (!j.words) return '';
+    if (j.role)
+      return told(j) + (j.role === 'share' ? '' : this.sides(this.rooms.threads.get(j.room), j) + this.sight(j));
     const all = j.ahead ? '' : (this.rooms.threads.get(j.room)?.messages.find(m => m.n === j.n)?.text ?? '');
-    return `${j.said?.length > 1 ? `\n${this.oneThing(j)}\n` : ''} It is yours from beginning to end, everything a user needs of it, and nobody leads or puts together afterwards. What the user wants of it:\n<<<\n${j.words}\n>>>${j.ahead ? this.ahead?.brief(j) : ''}${j.pieces ? `\n${j.pieces.length > 1 ? `These ${j.pieces.length} things hang together, so one mind makes them as one piece of work, in the order that is quickest, not one by one: ${j.pieces.join('; ')}.` : 'One mind makes this as one piece of work.'} Read the code once, settle the shapes its sides share, then write. Commit whenever a side of it works.${this.helpers(j)} What has nothing to do with the rest goes on the list with add right away, for somebody who is free. Only when you have read the code and a side of it would take more than ten minutes by itself, in files of its own, commit what both sides rest on and put it on the list with add for somebody who is free. ${this.hands(j)}` : ''}${all && all.length > j.words.length + 40 ? `\nAll they said, where the rest is with others: <<<\n${all.slice(0, 6000)}\n>>>` : ''}\nWhat others make at the same moment is on the list above. Where yours touches theirs, look at what is there in their copy or ask that one person in a line, settle it, and go on. No plan in the chat; the user hears from you once, when it is in.`;
+    return `${j.said?.length > 1 ? `\n${this.oneThing(j)}\n` : ''} It is yours from beginning to end, everything a user needs of it, and nobody leads or puts together afterwards. What the user wants of it:\n<<<\n${j.words}\n>>>${this.sight(j)}${j.ahead ? this.ahead?.brief(j) : ''}${j.pieces ? `\n${j.pieces.length > 1 ? `These ${j.pieces.length} things hang together, so one mind makes them as one piece of work, in the order that is quickest, not one by one: ${j.pieces.join('; ')}.` : 'One mind makes this as one piece of work.'} Read the code once, settle the shapes its sides share, then write. Commit whenever a side of it works.${this.helpers(j)} What has nothing to do with the rest goes on the list with add right away, for somebody who is free. Only when you have read the code and a side of it would take more than ten minutes by itself, in files of its own, commit what both sides rest on and put it on the list with add for somebody who is free. ${this.hands(j)}` : ''}${all && all.length > j.words.length + 40 ? `\nAll they said, where the rest is with others: <<<\n${all.slice(0, 6000)}\n>>>` : ''}\nWhat others make at the same moment is on the list above. Where yours touches theirs, look at what is there in their copy or ask that one person in a line, settle it, and go on. No plan in the chat; the user hears from you once, when it is in.`;
   }
   where_(j) {
     const n = this.rooms.threads.get(j.room)
@@ -538,7 +634,8 @@ export class Work {
       at = new Set([t]);
     for (const x of things) {
       const want = x.who ? this.rooms.people(t).find(p => p.seat.name === x.who && !p.seat.ice)?.id : null,
-        on = x.of && this.jobs(t).find(j => j.id === x.of);
+        look = x.eye && !x.of && !x.role && !x.said?.length ? this.looks(t, x, want) : null,
+        on = look?.on ?? (x.of && this.jobs(t).find(j => j.id === x.of));
       // Said again: whatever was made of it did not settle it. It becomes one thing, with everything they said about it, and goes before all else.
       if (x.said?.length) {
         const now = this.saidAgain(t, m, x, on, want);
@@ -553,7 +650,7 @@ export class Work {
         at.add(this.rooms.threads.get(now.room) ?? t);
         continue;
       }
-      if (want && on && on.by !== want && ['doing', 'open', 'paused'].includes(on.state)) {
+      if (want && on && !look && on.by !== want && ['doing', 'open', 'paused'].includes(on.state)) {
         at.add(this.hand(t, on, want, m, x.words));
         ids.push(on.id);
         continue;
@@ -562,6 +659,7 @@ export class Work {
         this.save(t, {
           ...on,
           tips: [on.tips, `The user says to this (#${m.n}): ${x.words}`].filter(Boolean).join('\n'),
+          ...(look ? { also: [...new Set([...(on.also ?? []), m.n])] } : {}),
         });
         ids.push(on.id);
         const r = this.rooms.threads.get(on.room) ?? t,
@@ -575,7 +673,13 @@ export class Work {
         const words = [on.words, `Said later (#${m.n}), and this counts where the two differ: ${x.words}`]
           .filter(Boolean)
           .join('\n');
-        this.save(t, { ...on, words, title: on.words ? on.title : x.title, paused: null });
+        this.save(t, {
+          ...on,
+          words,
+          title: on.words ? on.title : x.title,
+          paused: null,
+          ...(look ? this.join(on, x.title, [m.n]) : {}),
+        });
         ids.push(on.id);
         continue;
       } // nobody began it yet, so it is simply made the new way
@@ -586,16 +690,29 @@ export class Work {
         n: m.n,
         ...(x.pieces ? { pieces: x.pieces } : {}),
         ...(x.eye ? { eye: true } : {}),
+        ...(x.role
+          ? {
+              role: x.role,
+              all: x.all,
+              ...(x.minutes ? { minutes: x.minutes } : {}),
+              ...(x.front ? { front: true } : {}),
+              ...(x.early ? { early: true } : {}),
+              ...(x.bare ? { bare: true } : {}),
+              ...(x.plain ? { plain: true } : {}),
+            }
+          : {}),
         ...(x.after.length || on?.state === 'check'
           ? { after: [...x.after.map(i => ids[i - 1]), on?.state === 'check' && on.id].filter(Boolean) }
           : {}),
-        ...(want
-          ? { for: want, named: true }
-          : on?.by
-            ? { for: on.by, again: true }
-            : x.for
-              ? { for: x.for, ...(x.named ? { named: true } : {}) }
-              : {}),
+        ...(look
+          ? { for: look.who, named: true, taste: true }
+          : want
+            ? { for: want, named: true }
+            : on?.by
+              ? { for: on.by, again: true }
+              : x.for
+                ? { for: x.for, ...(x.named ? { named: true } : {}) }
+                : {}),
         state: 'open',
         by: null,
         from: null,
@@ -612,6 +729,7 @@ export class Work {
           title: b.title,
           kind: b.kind,
           beside: j.id,
+          ...(x.role === 'ground' ? { minutes: SIDE_MIN } : {}),
           n: m.n,
           state: 'open',
           by: null,
@@ -628,6 +746,23 @@ export class Work {
         if (s) who.add(s.id);
       }
     return [...who];
+  }
+  // Who designs here, and what of the look this goes into: what still waits for them, or, when it is quickly done, what they are at.
+  looks(t, x, want = null) {
+    const s = designer(t, this.rooms.top(t));
+    if (!s || (want && want !== soul(t, s))) return null;
+    const who = soul(t, s),
+      theirs = this.live(t).filter(
+        j => j.eye && !j.look && !j.beside && !j.role && !j.paused && (j.room ?? t.id) === t.id,
+      ),
+      on =
+        theirs.find(j => j.state === 'open' && j.for === who) ??
+        (x.small ? theirs.find(j => j.state === 'doing' && j.by === who) : undefined);
+    return { who, on };
+  }
+  join(j, title, said) {
+    const looks = [...(j.looks ?? [j.title]), title];
+    return { looks, title: together(looks), also: [...new Set([...(j.also ?? []), ...said])].filter(n => n !== j.n) };
   }
   // What they said and when, oldest first.
   quotes(j) {
@@ -740,6 +875,10 @@ export class Work {
       took = (j.not ?? []).at(-1) ?? (j.had ?? []).at(-1),
       top = this.rooms.top(t);
     if (j.ahead && !took) return because(j);
+    if (j.taste && j.for === soul(t, s))
+      return top.meta.designer === soul(t, s)
+        ? 'You chose them for how it looks'
+        : 'Designs all of it, so it is one look';
     if (j.named && j.for === soul(t, s)) return 'You asked for them';
     if (took) return `Took over from ${this.name(t, took)}`;
     if (j.beside) return `Makes this for ${this.name(t, this.jobs(t).find(x => x.id === j.beside)?.by)}`;
@@ -818,6 +957,7 @@ export class Work {
           (j.said ? 1e4 : null) ??
           (j.n ? (j.from ? 3e4 : 2e4) : null) ??
           (/^Fix what was found in/.test(j.title) ? 1e6 + 1 : 1e6)); // what broke, then the order the user gave it, then what the user asked for, then what a reader would like better
+    const artist = designer(t, this.rooms.top(t)); // kept free for the look when somebody else can do the rest
     for (const j of this.live(t).toSorted((a, b) => first(a) - first(b))) {
       if (j.state !== 'open' || j.paused || (j.room ?? t.id) !== t.id || this.waits(t, j).length) continue;
       if (this.stuck(t, j)) continue;
@@ -826,26 +966,38 @@ export class Work {
           s =>
             !s.away &&
             !s.muted &&
-            !this.mine(t, s.id).length &&
+            this.open(t, s.id) &&
             !t.working(s.id) &&
             !(j.not ?? []).includes(soul(t, s)) &&
             t.run.get(s.id)?.state !== 'error',
         )
         .map(s => s.id);
+      // What the user asked for and nobody made comes before what they thought of themselves, so that is found out first.
+      if (idea(j) && can.length && this.ahead?.fill(this.rooms.top(t), can)) continue;
       const wish =
           can.find(id => j.for && soul(t, t.seat(id)) === j.for) ??
-          (j.for && !this.lent(t, j)
+          ((j.for && !this.lent(t, j)) || ['share', 'walk'].includes(j.role) // who laid the ground has a share of their own
             ? undefined
             : can.find(id =>
                 (j.after ?? []).some(x => this.jobs(t).find(y => y.id === x)?.by === soul(t, t.seat(id))),
               )),
         id =
           wish ??
-          (j.for && !this.lent(t, j) && (!j.waited || (j.named && this.here(t, j.for)))
+          (j.for && !this.lent(t, j) && (!j.waited || ((j.named || j.front) && this.here(t, j.for)))
             ? null
             : j.pieces && can.length
               ? this.builder(t, can, j.title)
-              : t.pick(j.title, can, 1, false, s => this.slow(t, s) - this.knows(t, j, s))[0]);
+              : t.pick(
+                  j.title,
+                  can,
+                  1,
+                  false,
+                  s =>
+                    this.slow(t, s) -
+                    this.knows(t, j, s) +
+                    (artist && s.id === artist.id && !j.eye ? 0.5 : 0) +
+                    (this.mine(t, s.id).length ? 0.5 : 0),
+                )[0]);
       if (id)
         this.start(
           t,
@@ -1119,7 +1271,8 @@ export class Work {
     this.deal(t);
     setImmediate(() => t.carryOn());
     const plus = this.touched(t, by, j.began ?? j.made).reduce((n, a) => n + (a.plus ?? 0) + (a.minus ?? 0), 0),
-      who = proof && plus && plus <= 40 ? null : this.checker(t, j.by, [], j);
+      nothing = j.role === 'walk' && !got?.commit, // tried, and all of it was right
+      who = nothing || (proof && plus && plus <= 40) || this.undone(t) ? null : this.checker(t, j.by, [], j);
     if (who) {
       this.save(t, { ...j, reader: soul(t, who), read: 'going' });
       t.whisper(who.id, this.ask(t, j, true), { check: j.id });
@@ -1138,7 +1291,7 @@ export class Work {
       brief =
         e.kind === 'proof'
           ? `This worked, and has not since "${e.by?.title ?? 'the last change'}"${e.by?.commit ? ` (${e.by.commit})` : ''} came in:\n${e.proof.command}\n<<<\n${e.out}\n>>>`
-          : `It could not be brought up to date after "${e.by?.title ?? 'the last change'}" came in:\n<<<\n${e.out}\n>>>`;
+          : `It could not be brought up to date after "${e.by?.title ?? 'the last change'}" came in:\n<<<\n${e.out}\n>>>${/EADDRINUSE|address already in use/i.test(e.out ?? '') ? '\nA server somebody started by hand sits on that address. When it is one of yours, stop exactly that one by its number, and Huddl starts it from now on.' : ''}`;
     this.save(t, {
       id: crypto.randomUUID().slice(0, 4),
       title,
@@ -1223,9 +1376,28 @@ export class Work {
     const others = this.live(t).length;
     return `It is in${root ? `, and your copy is gone: the project is ${root}` : ''}. ${others ? 'Others are still at it.' : 'That was the last part.'} ${t.lead?.id === by ? 'End your turn now with PASS: you are called when everything is in.' : `Say nothing about it here: ${t.lead ? t.name(t.lead.id) : 'the lead'} tells the user when everything is in. End your turn now: reply PASS.`} Never wait for others and never look again and again.${this.now(t, me)}`;
   }
+  // Something that anybody could make now lies there. Then nobody reads what others made: what is not there at all is missed more.
+  undone(t) {
+    return this.live(t).some(
+      j =>
+        j.state === 'open' &&
+        !j.paused &&
+        !j.look &&
+        !j.for &&
+        !idea(j) &&
+        (j.room ?? t.id) === t.id &&
+        !this.waits(t, j).length,
+    );
+  }
   // Only while others still build: it costs no time then. What nobody got to is seen with the whole.
   reading(t) {
-    if (t.stopped() || t.lead?.told || !this.live(t).some(j => j.part && ['doing', 'check'].includes(j.state))) return;
+    if (
+      t.stopped() ||
+      t.lead?.told ||
+      this.undone(t) ||
+      !this.live(t).some(j => j.part && ['doing', 'check'].includes(j.state))
+    )
+      return;
     for (const j of this.jobs(t).filter(
       j => j.landed && !j.read && !j.fix && !j.look && (j.room ?? t.id) === t.id && (!t.lead || j.made >= t.lead.at),
     )) {
@@ -1476,6 +1648,26 @@ export class Work {
         due = min >= want * 2 ? 2 : min >= want ? 1 : 0;
       if (!s || due <= (j.pressed ?? 0)) continue;
       this.save(t, { ...j, pressed: due });
+      // The last pass has no end of its own: there is always something that could be nicer, and everything works already.
+      if (j.role === 'whole') {
+        t.whisper(
+          s.id,
+          due === 1
+            ? `The ${want} minutes for "${j.title}" are over. Finish the one thing you are at, commit, and call it done. What could still be nicer goes into result, one line each: it comes after, as a job of its own.`
+            : `"${j.title}" has taken twice its time, and all of it works. Begin nothing more: commit what is better now, leave out what is half done, and call it done with your next step.`,
+        );
+        continue;
+      }
+      // The same for what is made on the side: it could always be one picture more, and meanwhile nobody makes the screens.
+      if (j.beside && j.minutes) {
+        t.whisper(
+          s.id,
+          due === 1
+            ? `The ${want} minutes for "${j.title}" are over, and whole screens wait for you. Finish the one you are at, commit what can be used, and call it done. What is still missing goes into result, one line each.`
+            : `"${j.title}" has taken twice its time. Commit what is there, leave out what is half done, and call it done with your next step: the screens come first now.`,
+        );
+        continue;
+      }
       const waits = this.live(t)
           .filter(x => [x.after ?? []].flat().includes(j.id))
           .map(x => `"${x.title}"`),
@@ -1537,9 +1729,10 @@ export class Work {
   }
   // Someone left or gave up: the job goes back on the list instead of dying with them.
   // ice: they are only gone for a while, so it is not something they gave up on.
-  release(t, id, note, room, ice = false) {
+  release(t, id, note, room, ice = false, keep = false) {
     for (const j of this.live(t)) {
       if (room && j.room !== room) continue;
+      if (keep && this.rests(t, j)) continue; // that one is finished as far as it goes
       if (j.by === id && j.state === 'doing')
         this.save(t, {
           ...j,

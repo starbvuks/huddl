@@ -42,13 +42,13 @@ The pictures for kinds of files in `public/filetypes.js`, drawn smaller. The ful
 - Licence: MIT
 - Copyright (c) 2020-22 Miguel Solorio
 
-### Bricolage Grotesque
+### Geist
 
-The typeface of the website, `site/fonts/bricolage.woff2`. It is not part of the app.
+The typeface of the website, `site/fonts/geist.woff2` and `site/fonts/geist-mono.woff2`. It is not part of the app.
 
-- Source: <https://github.com/ateliertriay/bricolage>
-- Licence: SIL Open Font License 1.1, in full in `site/fonts/bricolage.OFL.txt`
-- Copyright 2022 The Bricolage Grotesque Project Authors
+- Source: <https://github.com/vercel/geist-font>
+- Licence: SIL Open Font License 1.1, in full in `site/fonts/GEIST-LICENSE.txt`
+- Copyright (c) 2023 Vercel, in collaboration with basement.studio
 
 ### Contributor Covenant
 

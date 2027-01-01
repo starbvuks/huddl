@@ -2,6 +2,7 @@
 import { S, api, esc, node, ui, logo as mark, menu, note } from './core.js';
 import { keyed } from './keys.js';
 import { LOGO, limits, resets, drawUsage, heldSays, budget } from './usage.js';
+import { signOf } from './icons.js';
 import { stateOf, stepsOf, saysNow, failedSays, full } from './accounts.js';
 const btn = (id, act, text, cls = '') =>
     `<button class="btn ${cls}" data-act="${act}" data-id="${id}">${text}</button>`,
@@ -18,6 +19,11 @@ const ASKS = {
     'Continue',
   ],
   how: t => [`Sign out of ${t.name}`, t.leave, ''],
+  drop: t => [
+    `Take ${t.name} out of Huddl?`,
+    `Everyone who runs on it stops answering until you add it again. ${t.name} itself stays on this computer, signed in as it is.`,
+    'Take out',
+  ],
 };
 // One provider, one card: what it is, how it stands, and the one button that does the next thing. The rest is behind the dots.
 function cardOf(t, ask) {
@@ -54,13 +60,14 @@ function cardOf(t, ask) {
         ? `${esc(stop.label)} is used up${stop.resets ? `, ${esc(resets(stop.resets))}` : ''}`
         : esc(u?.plan ?? t.gives);
     if (u?.limits.length) more = `<div class="two">${limits(u, t.id)}</div>`;
+    else if (t.note) more = `<p class="quiet">${esc(t.note)}</p>`;
   } else end = btn(t.id, 'connect', t.installed ? 'Sign in' : 'Set up', 'main');
   if (ask && !busy) {
     const [head, text, go] = ASKS[ask](t);
     more = `<div class="sure" role="group" aria-label="${esc(head)}"><b>${esc(head)}</b><p>${esc(text)}</p><div class="then">${go ? btn(t.id, `do-${ask}`, go, 'main') : ''}${btn(t.id, 'keep', go ? 'Cancel' : 'Got it', go ? 'plain' : '')}</div></div>`;
     end = '';
   }
-  return `<div class="ac-top"><span class="face">${mark(LOGO[t.id])}</span><div class="grow"><div class="ac-name"><b>${name}</b><span class="stand ${s.id}">${s.says}</span></div><small>${says}</small></div>${end}${busy ? '' : `<button class="ib" data-act="more" data-id="${t.id}" aria-label="Options for ${name}" aria-haspopup="menu">${ui.ellipsis}</button>`}</div>${more ? `<div class="ac-more">${more}</div>` : ''}`;
+  return `<div class="ac-top"><span class="face">${LOGO[t.id] ? mark(LOGO[t.id]) : signOf(t)}</span><div class="grow"><div class="ac-name"><b>${name}</b><span class="stand ${s.id}">${s.says}</span></div><small>${says}</small></div>${end}${busy ? '' : `<button class="ib" data-act="more" data-id="${t.id}" aria-label="Options for ${name}" aria-haspopup="menu">${ui.ellipsis}</button>`}</div>${more ? `<div class="ac-more">${more}</div>` : ''}`;
 }
 /** Draws a card again without losing what was half typed, or where the keyboard was. */
 function redraw(row, html) {
@@ -85,7 +92,14 @@ function moreOf(t, tell, ask) {
     ...more,
     run: () => tell(t.id, 'window', rest),
   });
-  if (!t.ready) return [inWindow('Do it in a window', 'app-window', { sub: 'Shows everything the tool says' })];
+  const drop = t.agent
+    ? [{ label: 'Take it out of Huddl', icon: ui['trash-2'], bad: true, run: () => ask(t.id, 'drop') }]
+    : [];
+  if (!t.ready)
+    return [
+      ...(t.own ? [] : [inWindow('Do it in a window', 'app-window', { sub: 'Shows everything the tool says' })]),
+      ...drop,
+    ];
   if (t.out === 'window')
     return [
       inWindow('Add a provider', 'plus'),
@@ -104,7 +118,14 @@ function moreOf(t, tell, ask) {
     icon: ui.download ?? ui['rotate-cw'],
     run: () => tell(t.id, 'update'),
   };
-  return [again, update, ...(t.out ? [change] : []), '-', leave];
+  return [
+    again,
+    ...(t.agent && !t.renewable ? [] : [update]),
+    ...(t.out ? [change] : []),
+    '-',
+    ...(t.own && !t.leave ? [] : [leave]),
+    ...drop,
+  ];
 }
 /** How long until the next look: soon while somebody is signing in, and rarely once everything is in place. */
 const pause = (list, ready) => (list.some(t => t.way && t.way.step !== 'failed') ? 1200 : ready ? 6000 : 2500);
@@ -114,7 +135,8 @@ export function connections(box, onChange = () => {}) {
   let list = [],
     wasReady = null,
     timer = 0,
-    turn = 0;
+    turn = 0,
+    again = () => {}; // has the agents that can be added looked for again
   const drawn = new Map(),
     asks = {}, // the question a card is asking
     told = {}, // the last state that was read out
@@ -128,6 +150,18 @@ export function connections(box, onChange = () => {}) {
       },
       () => {},
     );
+  // What is on this computer stands first, as it was when the page opened: a card never moves while somebody looks at it.
+  const seat = () => {
+    const all = box.querySelector('.accts');
+    for (const c of [...all.children])
+      if (!list.some(t => t.id === c.dataset.t)) {
+        drawn.delete(c.dataset.t);
+        c.remove();
+      }
+    for (const t of all.children.length ? list : [...list].sort((a, b) => b.installed - a.installed))
+      if (!el(t.id))
+        all.append(node(`<section class="acct" data-t="${esc(t.id)}" aria-label="${esc(t.name)}"></section>`));
+  };
   const draw = () => {
     for (const t of list) {
       const html = cardOf(t, asks[t.id]);
@@ -163,9 +197,24 @@ export function connections(box, onChange = () => {}) {
     }
     if (mine !== turn) return;
     list = found;
-    if (!drawn.size)
-      box.innerHTML = `<div class="accts">${list.map(t => `<section class="acct" data-t="${t.id}" aria-label="${esc(t.name)}"></section>`).join('')}</div><span class="only-said" role="status"></span>`;
-    if (!box.querySelector('.keyed')) keyed(box);
+    if (!drawn.size) {
+      box.innerHTML = '<div class="accts"></div><span class="only-said" role="status"></span>';
+      const more = node('<section class="keyed" aria-label="More agents"></section>');
+      box.append(more);
+      keyed(box);
+      import('./agents.js').then(
+        m => {
+          again = m.others(more, async id => {
+            await look();
+            const card = el(id);
+            card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            card?.querySelector('.btn, .ib')?.focus({ focusVisible: false });
+          });
+        },
+        () => more.remove(),
+      );
+    }
+    seat();
     const done = follow();
     draw();
     const ready = list
@@ -218,6 +267,11 @@ export function connections(box, onChange = () => {}) {
     button.disabled = true;
     if (act.startsWith('do-')) {
       delete asks[id];
+      if (act === 'do-drop')
+        return void api('agents', { do: 'remove', id })
+          .catch(e => note(e.message))
+          .then(look)
+          .then(() => again());
       return tell(id, act.slice(3));
     }
     if (act === 'check') return void check().then(look);
@@ -227,8 +281,9 @@ export function connections(box, onChange = () => {}) {
   };
   box.onsubmit = e => {
     e.preventDefault();
-    const form = e.target,
-      code = form.code.value.trim();
+    const form = e.target;
+    if (!form.code) return; // the forms further down are their own
+    const code = form.code.value.trim();
     if (!code) return form.code.focus();
     form.code.value = '';
     tell(form.dataset.id, 'type', { code });

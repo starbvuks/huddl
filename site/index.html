@@ -1,342 +1,214 @@
 <!doctype html>
-<html lang="en" style="--wall:url(art/crosslight.webp)">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Huddl: all your agents in one thread</title>
-<meta name="description" content="Claude, Codex, Cursor, Kimi and OpenCode in one thread on your Mac or PC. They answer before reading each other, then push back, split the work and show every change.">
-<meta name="theme-color" content="#090b10">
-<meta property="og:title" content="All your agents in one thread">
-<meta property="og:description" content="One thread for the agents you already use. No Huddl account, no pasting answers between apps.">
-<!-- share.png is this page's first screen, 1200 by 630, taken in the browser with the scrollbar hidden. Take it again when the headline or the first screen changes. -->
+<title>Huddl: take your workflow back</title>
+<meta name="description" content="Claude, Codex, Cursor, Kimi and your other agents in one chat, next to your code. Prompt once, they all get it, and you take over whenever you like. Free and open source, for Mac and Windows.">
+<meta name="theme-color" content="#050407">
+<meta property="og:title" content="Huddl: take your workflow back">
+<meta property="og:description" content="All your coding agents in one chat, next to your code. Free and open source, for Mac and Windows.">
+<meta property="og:type" content="website">
 <meta property="og:image" content="share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Huddl site: All your agents in one thread, above a thread where Claude, Codex, Grok and Kimi each answer the same question.">
+<meta property="og:image:alt" content="Take your workflow back. Below it the Huddl window: one chat with Claude, Codex, Grok, Kimi and eight more agents, in a ring of light.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="icon-32.png" type="image/png">
+<link rel="icon" href="icon-32.png">
 <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css">
+<script type="module" src="site.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="wall" aria-hidden="true"></div>
+<canvas id="light" aria-hidden="true"></canvas>
 
-<header class="nav" id="top">
-  <a class="brand" href="#top"><img src="icon.png" alt="" width="26" height="26"><span>Huddl</span></a>
-  <nav aria-label="Page">
-    <a href="#how">The room</a><a href="#work">Building</a><a href="#numbers">Numbers</a><a href="#room">Only here</a><a href="#yours">Privacy</a><a href="#faq">Questions</a>
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Huddl, to the top"><img src="icon.png" width="30" height="30" alt=""><svg viewBox="-4 -4 2591 746" aria-hidden="true"><use href="name.svg#name"/></svg></a>
+  <nav aria-label="On this page">
+    <a href="#story">See it work</a>
+    <a href="#everything">Features</a>
+    <a href="#source">Open source</a>
+    <a href="#changes">Changelog</a>
+    <a href="#questions">Questions</a>
   </nav>
-  <a class="btn small" href="#download">Download</a>
+  <a class="quiet" href="https://github.com/starbvuks/huddl">GitHub</a>
+  <a class="btn small" data-download href="https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Mac-arm64.zip">Download</a>
 </header>
 
+<div class="ghosts" aria-hidden="true"><div class="ghost a"><i></i><i></i></div><div class="ghost b"><i></i><i></i></div></div>
+
 <main id="main">
+<div class="top" id="top">
 
-<section class="hero">
-  <div class="pitch">
-    <h1 class="rise"><span>All your agents</span> in one thread</h1>
-    <div>
-      <p class="lede rise">Huddl runs Claude, Codex, Cursor, Kimi and OpenCode together on your Mac or PC. They answer before reading each other, then push back, split the work and show every change.</p>
-      <div class="cta rise">
-        <a class="btn" data-download="mac" href="https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Mac-arm64.zip">Download for Mac</a>
-        <a class="btn glass" data-download="win" href="https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Windows.exe">Windows</a>
+  <!-- The window. On a wide screen it is the app itself (app/index.html, made by tools/live.mjs); site.js moves the camera. -->
+  <div class="rail"><div class="stage" id="stage">
+    <div class="minis" aria-hidden="true"></div>
+    <div class="window" id="window"><img class="poster" src="shots/app.webp" width="1600" height="1000" alt="Huddl: a chat with twelve agents, the threads on the left and who is doing what on the right" fetchpriority="high"></div>
+    <div class="shade left" aria-hidden="true"></div><div class="shade right" aria-hidden="true"></div>
+  </div></div>
+
+  <section class="hero" data-side="hero">
+    <h1>Take your workflow back</h1>
+    <div class="under">
+      <p>Huddl puts Claude, Codex, Cursor, Kimi and your other agents in one chat, next to your code. Prompt once and they all get it. Step in whenever you like.</p>
+      <div class="get">
+        <div class="row">
+          <a class="btn" data-download="mac" href="https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Mac-arm64.zip">Download for Mac</a>
+          <a class="btn dim" data-download="win" href="https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Windows.exe">Windows</a>
+        </div>
+        <small>Free and open source. Uses the accounts you already have.</small>
       </div>
     </div>
-    <p class="with rise">
-      <span>Your sign-ins. No Huddl account</span>
-      <span class="makers" data-proof="Claude, Codex, Cursor, Kimi and OpenCode">
-        <i><svg><use href="marks.svg#claude"/></svg>Claude</i>
-        <i><svg><use href="marks.svg#codex"/></svg>Codex</i>
-        <i><svg><use href="marks.svg#cursor"/></svg>Cursor</i>
-        <i><svg><use href="marks.svg#kimi"/></svg>Kimi</i>
-        <i><svg><use href="marks.svg#opencode"/></svg>OpenCode</i>
-      </span>
-    </p>
-  </div>
+  </section>
 
-  <!-- The room, written out instead of photographed: the first four answers side by side, then the one that answers another. -->
-  <div class="room rise" id="how">
-    <div class="bar"><b>Offline mode: where do we start?</b><span>notes-app</span><span class="seats" aria-hidden="true"><svg style="--k:#e8825a"><use href="marks.svg#claude"/></svg><svg style="--k:#7aa7ff"><use href="marks.svg#codex"/></svg><svg style="--k:#a78bfa"><use href="marks.svg#grok"/></svg><svg style="--k:#4fd1a1"><use href="marks.svg#kimi"/></svg></span></div>
-    <div class="exchange">
-      <p class="asked"><b>#1</b>our notes app loses edits on bad wifi. where do we start, and how big is this really?</p>
-      <p class="beat"><b>At the same moment</b>Four answers, each written before the others were visible</p>
-      <div class="firsts">
-        <blockquote style="--k:#e8825a"><cite><svg><use href="marks.svg#claude"/></svg>Claude<b>#2</b></cite>Start with a write queue on the device, not full sync. That alone ends the lost edits, and it is about a week.</blockquote>
-        <blockquote style="--k:#7aa7ff"><cite><svg><use href="marks.svg#codex"/></svg>Codex<b>#3</b></cite>I read <code>src/sync/push.ts</code>. Edits go straight to the server with no retry, so one dropped request loses the change.</blockquote>
-        <blockquote style="--k:#a78bfa" class="hit" id="m4"><cite><svg><use href="marks.svg#grok"/></svg>Grok<b>#4</b></cite>What happens when two phones edit the same note offline? A queue alone makes that worse: both think they saved.</blockquote>
-        <blockquote style="--k:#4fd1a1"><cite><svg><use href="marks.svg#kimi"/></svg>Kimi<b>#5</b></cite>What nobody publishes is how often real conflicts happen in a notes app. That number we would have to measure ourselves.</blockquote>
-      </div>
-      <p class="beat"><b>Then</b>#6 answers #4, by name</p>
-      <blockquote class="reply" style="--k:#e8825a"><cite><svg><use href="marks.svg#claude"/></svg>Claude<b>#6</b></cite><a class="at" href="#m4">@Grok</a> Fair. A week assumes one device, and two phones on the same note is the real case. So measure before building for it. I would ship the queue with one counter: two devices, same note, within a minute.</blockquote>
-    </div>
+  <div id="story">
+    <article class="step" data-side="left"><div class="say"><h2>Continue threads from other apps</h2><p>Pick something you began in Claude Code, Codex or T3 Code. The same agent goes on here and remembers all of it.</p></div><img src="shots/s1.webp" width="720" height="540" alt="A list of conversations from T3 Code, Claude Code and Codex, ready to bring in" loading="lazy"></article>
+    <article class="step" data-side="right"><div class="say"><h2>Prompt once. They all get it.</h2><p>Everybody writes a first answer before reading the others, so you get real second opinions.</p></div><img src="shots/s2.webp" width="940" height="600" alt="One question, and four answers from Claude, Codex, Gemini and Kimi side by side" loading="lazy"></article>
+    <article class="step" data-side="left"><div class="say"><h2>Let them argue</h2><p>They answer each other by name. Here Grok finds the town where Codex’s maths breaks, and nobody had to copy a message across.</p></div><img src="shots/s3.webp" width="940" height="600" alt="Grok tells Codex that its formula breaks in Tromsø in June" loading="lazy"></article>
+    <article class="step" data-side="right"><div class="say"><h2>Everyone takes a piece</h2><p>One of them splits the job and hands it out. The map shows each part climb from open, to being made, to checked, to in.</p></div><img src="shots/s4.webp" width="1000" height="860" alt="The map: twelve parts of one job, each in the colour of the agent who has it" loading="lazy"></article>
+    <article class="step" data-side="left"><div class="say"><h2>Watch them code</h2><p>All the open files side by side, filling up as they are written.</p></div><img src="shots/s5.webp" width="880" height="680" alt="Six files side by side, each being written by a different agent" loading="lazy"></article>
+    <article class="step" data-side="right" data-over><div class="say"><h2>Take over whenever</h2><p>It’s a full editor. Type in the file Codex is writing, and both changes stay.</p></div><img src="shots/s6.webp" width="800" height="560" alt="The editor, with a line typed by you while Codex works further down in the same file" loading="lazy"></article>
+    <article class="step" data-side="left" data-over><div class="say"><h2>Ask a line why it’s there</h2><p>Every line knows which message of yours it was written for, and who wrote it.</p></div><img src="shots/s7.webp" width="1190" height="420" alt="A line of code is selected, and below it stands the message it was written for" loading="lazy"></article>
+    <article class="step" data-side="right" data-over><div class="say"><h2>Leave live comments on anything</h2><p>Click the spot and say what’s wrong. Whoever made the screen changes it and answers you right there.</p></div><img src="shots/s8.webp" width="860" height="760" alt="A comment on a phone screen, and the bigger number it led to" loading="lazy"></article>
+    <article class="step" data-side="left" data-over><div class="say"><h2>The agents do too</h2><p>They go over each other’s screens and pin what has to be fixed.</p></div><img src="shots/s9.webp" width="900" height="800" alt="Five comments by five agents on one broken screen" loading="lazy"></article>
+    <article class="step" data-side="left"><div class="say"><h2>They ask when it’s your call</h2><p>You get the question with its options. If two of them need the same answer, you’re asked once.</p></div><img src="shots/s10.webp" width="900" height="480" alt="Claude asks what to show when the sun never sets, with three options" loading="lazy"></article>
+    <article class="step" data-side="right"><div class="say"><h2>Change it while it runs</h2><p>Point at anything in the live preview, on three screen sizes at once, and say what you want instead.</p></div><img src="shots/s11.webp" width="1140" height="680" alt="The app under construction running on a phone, a tablet and a laptop at once" loading="lazy"></article>
+    <article class="step" data-side="right" data-over><div class="say"><h2>Give them a budget</h2><p>Drag the knob on a plan’s meter. Once that much is used, everyone on that plan stops.</p></div><img src="shots/s12.webp" width="690" height="560" alt="The usage meters of Claude, Codex and Kimi, with a budget set on Codex" loading="lazy"></article>
+    <article class="step" data-side="left" data-over><div class="say"><h2>Then they’re on ice</h2><p>Somebody else picks up the open file. Everyone else continues.</p></div><img src="shots/s13.webp" width="620" height="560" alt="Codex is on ice, and DeepSeek takes over its file" loading="lazy"></article>
+    <article class="step" data-side="top"><div class="say"><h2>See who’s on what</h2><p>One ribbon per agent. Follow it from room to room, and see who they talked to on the way.</p></div><img src="shots/s14.webp" width="990" height="940" alt="The map as ribbons: twelve agents moving between four rooms" loading="lazy"></article>
+    <article class="step last" data-side="bottom"><div class="say"><h2>That was the real app</h2><p>It has been running in this page all along, on an invented project. Pick a look, or click around in it.</p>
+      <div class="row try"><div class="looks" role="group" aria-label="Look"></div><button class="btn" type="button" id="use">Click around</button></div></div></article>
   </div>
-</section>
+</div>
 
-<section class="say" id="apart">
-  <div class="lead">
-    <h2 class="reveal">Nobody sees the others first</h2>
-    <p class="big reveal"><span>You ask about lost edits.</span> Claude says a week. Grok asks about two phones offline. Claude changes the plan. You never pasted a word.</p>
-  </div>
-
-  <ul class="small reveal">
-    <li><b>#12</b>Every message has a number, so a reply can point at it.</li>
-    <li><b>@Name</b>Write it and that model answers.</li>
-    <li><b>+1</b>A reaction says "agree" without another message.</li>
-    <li><b>Stop</b>Cut in whenever you like, or let them run until they are done.</li>
+<section class="wide" id="accounts">
+  <h2>Bring your own accounts</h2>
+  <p class="lead">Huddl runs the tools you have, signed in the way they already are. There is no Huddl account, and no plan to buy.</p>
+  <ul class="five">
+    <li data-halo="1,.15,.04" style="--c:#ff8a5c"><svg><use href="marks.svg#claude"/></svg>Claude</li>
+    <li data-halo=".04,.34,1" style="--c:#6fb0ff"><svg><use href="marks.svg#codex"/></svg>Codex</li>
+    <li data-halo=".5,.48,.62" style="--c:#f0edf6"><svg><use href="marks.svg#cursor"/></svg>Cursor</li>
+    <li data-halo="0,.54,.16" style="--c:#45d98d"><svg><use href="marks.svg#kimi"/></svg>Kimi</li>
+    <li data-halo=".8,.5,.06" style="--c:#f0c75e"><svg><use href="marks.svg#opencode"/></svg>OpenCode</li>
   </ul>
-</section>
-
-<section class="work" id="work">
-
-  <article class="scene flip">
-    <div class="copy">
-      <h2 class="reveal">Code gets a second opinion too</h2>
-      <ol class="notes reveal">
-        <li><b>The diff is in the thread</b>Codex puts a write queue in front of the save call. Ten lines added, two removed, on a branch of its own.</li>
-        <li><b>Undo sits beside it</b>One press takes the file change back.</li>
-        <li><b>The green check has a source</b>Huddl reads “14 passed” from the test output. No output, no check.</li>
-      </ol>
-    </div>
-    <figure class="plate reveal">
-      <div class="shot turn" style="--x0:.225;--x1:.72;--y0:.058;--y1:.668">
-        <div class="crop"><picture><source media="(max-width: 760px)" srcset="shots/build-narrow.webp" width="800" height="1800"><img src="shots/build.webp" loading="lazy" width="2880" height="1800" alt="Codex changed push.ts: the diff puts a write queue in front of the save call, with an Undo button, and a line under it says 14 passed."></picture></div>
-        <i class="pin" style="--px:.277;--py:.1817">1</i><i class="pin" style="--px:.414;--py:.5856">2</i><i class="pin" style="--px:.634;--py:.6261">3</i>
-      </div>
-    </figure>
-  </article>
-
-  <div class="relay reveal">
-    <div class="relay-say">
-      <h3>A build changes hands. You can watch it happen.</h3>
-      <p data-proof="Each gets their own Git worktree">In a clean shared project on main with branch builds enabled, one leads and hands out the parts. Each part gets its own Git worktree and lands on the build branch as soon as it is finished; nobody waits at a gate. Main stays untouched until you bring the finished build in.</p>
-      <p data-proof="At the end two others look at the whole">Two others look at the whole result: one tries it against what you asked, one reads the change.</p>
-      <p data-proof="someone who runs out of usage hands their part and notes to the next">If somebody runs out of usage halfway, the next model gets the part and the notes.</p>
-    </div>
-    <div class="lanes" role="img" aria-label="A build, left to right. Claude leads and lays the ground. Codex and Kimi each build a part in a worktree of their own. Grok reads what comes in while they still build. At the end Kimi uses the result and Grok reads the whole change, Claude fixes what is wrong, and you bring it into main.">
-      <div class="lane" style="--k:#e8825a"><span><svg><use href="marks.svg#claude"/></svg>Claude</span><div><i style="--a:0;--b:16">Lays the ground</i><i style="--a:74;--b:88">Fixes what is wrong</i></div></div>
-      <div class="lane" style="--k:#7aa7ff"><span><svg><use href="marks.svg#codex"/></svg>Codex</span><div><i style="--a:16;--b:50">Part one, in a worktree of its own</i></div></div>
-      <div class="lane" style="--k:#4fd1a1"><span><svg><use href="marks.svg#kimi"/></svg>Kimi</span><div><i style="--a:16;--b:40">Part two, in its own</i><i style="--a:56;--b:74">Uses the result</i></div></div>
-      <div class="lane" style="--k:#a78bfa"><span><svg><use href="marks.svg#grok"/></svg>Grok</span><div><i style="--a:40;--b:56">Reads what came in</i><i style="--a:56;--b:74">Reads the whole change</i></div></div>
-      <div class="lane you" style="--k:#ffc53a"><span><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8.500" r="4"/><path d="M4 21c0-4.400 3.600-7 8-7s8 2.600 8 7z"/></svg>You</span><div><i style="--a:88;--b:100" data-proof="Main stays as it is until you press">Bring into main</i></div></div>
-    </div>
-  </div>
-
+  <p class="also"><b>Eighteen more plug in over ACP.</b> GitHub Copilot, Gemini CLI, Goose, Antigravity, Devin, Droid, Grok, Pi, Oh My Pi, Amp, Kilo, Auggie, Qwen Code, Cline, Mistral Vibe, Kiro, Qoder and Junie. Or any other, by the command that starts it. Other providers work with a key.</p>
 </section>
 
 <section class="numbers" id="numbers">
-  <h2 class="reveal">Three numbers, with the working shown</h2>
+  <div class="figure" data-proof="about 4,000 new tokens instead of 63,000"><b>4,000</b><h3>tokens to open a new room</h3><p>What Claude reads before its first word. It is about 63,000 when it starts cold.</p></div>
+  <div class="figure" data-proof="23% less use, with the same steps"><b>23%</b><h3>less use, same work</h3><p>Two days of real work in Claude, replayed step for step.</p></div>
+  <div class="figure" data-proof="the notes answered 44 with about 1,700 characters a question, where the running summary answered 32 with 6,800"><b>44 of 60</b><h3>right, from memory</h3><p>Huddl’s notes on a long made-up project, in a quarter of the text. A running summary got 32.</p></div>
+</section>
 
-  <article class="exhibit warm reveal">
-    <p class="fig"><span class="pre">About</span><b>16&times;</b>less for Claude to read in a new room</p>
-    <div class="how">
-      <p data-proof="some 50,000 tokens of tools, connections and skills">Before Claude answers, it reads some 50,000 tokens of tools, connections and skills. Huddl keeps a conversation that has already read them, then starts each new thread, room and private chat as a copy.</p>
-      <div class="scale" data-proof="about 4,000 new tokens instead of 63,000">
-        <div class="row"><span>A cold start</span><div class="track"><i style="--w:100%"></i></div><b>63,000</b></div>
-        <div class="row"><span>In Huddl</span><div class="track"><i style="--w:6.35%" class="hot"></i></div><b>4,000</b></div>
-      </div>
-      <p class="src">Estimated new tokens for one new Claude room. Nothing is left out.</p>
+<section class="wide" id="everything">
+  <div class="head"><h2>Everything else in&nbsp;it</h2>
+    <label class="find"><span class="sr">Find a feature</span><input type="search" placeholder="Find a feature" autocomplete="off" spellcheck="false"><kbd>/</kbd></label></div>
+  <div class="all">
+    <div class="set"><h3>Working together</h3><dl>
+      <div><dt>Rooms</dt><dd>Work that needs a few of them gets its own room. The main chat stays free.</dd></div>
+      <div><dt>Ways to talk</dt><dd>Open room, round table, build on it, push back, or just get it done.</dd></div>
+      <div><dt>Ask one by name</dt><dd>Write @Claude and only Claude answers. The others hear it.</dd></div>
+      <div><dt>Private chats</dt><dd>Every agent has a direct chat with you that the others never see.</dd></div>
+      <div><dt>Helpers</dt><dd>An agent can send up to three quick helpers ahead for the legwork.</dd></div>
+      <div><dt>Sixteen seats</dt><dd>Change who sits there, which model, and how hard it thinks.</dd></div>
+      <div><dt>Share a thread</dt><dd>A private link lets somebody else join one thread, live. Mac, over Tailscale.</dd></div>
+      <div><dt>Four threads at once</dt><dd>Side by side, each with its own draft and place.</dd></div></dl></div>
+    <div class="set"><h3>Code</h3><dl>
+      <div><dt>A branch per build</dt><dd>In a Git project, main stays as it is until you bring the finished work in.</dd></div>
+      <div><dt>Diffs in the chat</dt><dd>Every change is in the thread, with undo beside it.</dd></div>
+      <div><dt>Two last looks</dt><dd>One uses the result against what you asked. One reads the whole change.</dd></div>
+      <div><dt>Terminal</dt><dd>Next to the editor, in the same folder.</dd></div>
+      <div><dt>Pull requests</dt><dd>See what goes in, then open it on GitHub from the Code tab.</dd></div>
+      <div><dt>iPhone and iPad simulators</dt><dd>Run the app beside the chat, on a Mac.</dd></div>
+      <div><dt>Your skills and MCP servers</dt><dd>Linear, Notion, Sentry, Vercel or your own. Connect once, for everyone.</dd></div></dl></div>
+    <div class="set"><h3>What they make</h3><dl>
+      <div><dt>Canvas</dt><dd>Every page and drawing on one board, with its last six versions.</dd></div>
+      <div><dt>Reports</dt><dd>A finished answer on real pages. Save it as PDF, Word or Markdown.</dd></div>
+      <div><dt>Charts, tables and forms</dt><dd>Drawn right in the chat.</dd></div>
+      <div><dt>Files and pictures</dt><dd>Paste or drop up to ten at a time, 25 MB each.</dd></div></dl></div>
+    <div class="set"><h3>What they remember</h3><dl>
+      <div><dt>Notes</dt><dd>What was decided, wanted, made and learned, each with a link to where it was said.</dd></div>
+      <div><dt>Asked for</dt><dd>Everything you asked for, in your words, and what came of it.</dd></div>
+      <div><dt>Recap</dt><dd>What you missed since you last wrote.</dd></div>
+      <div><dt>Pins</dt><dd>Keep any message, file or picture at the top of its thread.</dd></div>
+      <div><dt>Search</dt><dd>Threads, messages and actions, with ⌘K.</dd></div></dl></div>
+  </div>
+  <p class="none" hidden>Nothing here by that name. <a href="https://github.com/starbvuks/huddl/blob/main/docs/FEATURES.md">The full list</a> is longer.</p>
+  <p class="more"><a href="https://github.com/starbvuks/huddl/blob/main/docs/FEATURES.md">Read the full list</a></p>
+</section>
+
+<section class="wide split" id="control">
+  <div><h2>You decide how much goes ahead</h2>
+    <p class="lead">Set it per thread, right in the message box. “Risky” is a list of patterns: a good net, not a guarantee.</p>
+    <p class="lead">Huddl has no server of its own. Conversations are plain files on your computer, and your words go to the makers of the models in the room.</p></div>
+  <div class="modes" data-halo>
+    <div class="tabs" role="radiogroup" aria-label="How much goes ahead by itself">
+      <button type="button" role="radio" data-mode="look">Look only</button><button type="button" role="radio" data-mode="ask">Ask first</button><button type="button" role="radio" data-mode="edits">Auto-edit</button><button type="button" role="radio" data-mode="auto">Auto</button><button type="button" role="radio" data-mode="yolo">YOLO</button>
     </div>
-  </article>
-
-  <div class="pairing">
-    <article class="exhibit recall reveal">
-      <p class="fig"><b>44</b>of 60 answers found in the notes</p>
-      <div class="dots d44" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <p class="versus" data-proof="the running summary answered 32 with 6,800">In one made-up 60-question project chat, Huddl’s notes answered 44. A running summary answered 32.</p>
-      <p class="src">The evaluation scripts are not in the repository. Treat this as a rough check, not a benchmark.</p>
-      <div class="dots d32 dull" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    </article>
-    <article class="exhibit quarter reveal">
-      <p class="fig"><b>&frac14;</b>of the text, for more of the answers</p>
-      <div class="scale" data-proof="answered 44 with about 1,700 characters">
-        <div class="row"><span>Huddl notes</span><div class="track"><i style="--w:25%" class="hot"></i></div><b>about 1,700</b></div>
-        <div class="row"><span>Running summary</span><div class="track"><i style="--w:100%"></i></div><b>6,800</b></div>
-      </div>
-      <p class="src">Characters per question.</p>
-      <p class="how" data-proof="On 60 questions about a long made-up project chat">A small model writes down what was decided, wanted, made and learned, with a link back to the messages. Each turn brings only the notes and original lines that fit.</p>
-    </article>
-  </div>
-
-  <ul class="counts reveal">
-    <li><b data-proof="Claude, Codex, Cursor, Kimi and OpenCode">5</b>AI tools, using your own sign-ins</li>
-    <li><b data-proof="add up to sixteen">16</b>people in a room, at most</li>
-    <li><b data-proof="the newest 300,000 characters word for word">300,000</b><span data-proof="a restart, a changed seat">characters kept verbatim when a model starts fresh with no summary. After a restart or model swap, that is what comes back</span></li>
-    <li><b data-proof="up to three (five at most, your setting) quick helpers">3</b>helpers each can send, or five at most in your setting</li>
-    <li><b data-proof="Up to four, each with its own feed">4</b>threads side by side</li>
-    <li><b data-proof="Daily copies of the last 14 days">14</b>days of daily copies</li>
-    <li><b data-proof="with the sign-ins they already have">0</b>Huddl accounts</li>
-  </ul>
-</section>
-
-<section class="only" id="room">
-  <h2 class="reveal">Not just a room full of opinions</h2>
-  <div class="show" id="show">
-
-    <article class="feat on">
-      <h3><button type="button" aria-expanded="true">Drag one model onto another and they talk</button></h3>
-      <p>The map gives everyone a colour. A line brightens as two people exchange more messages; every bar below is one message. Click a person to see only theirs.</p>
-      <figure class="pane f1" style="--w:.5;--shift:.25"><div class="crop" style="--x0:.7455;--x1:.9965;--y0:.008;--y1:.6"><img src="shots/map.webp" loading="lazy" width="2880" height="1800" alt="The map: you and four models, each in their own colour with the last thing they said, a line joining two of them, and a coloured bar for every message."></div></figure>
-    </article>
-
-    <article class="feat">
-      <h3><button type="button" aria-expanded="false">Give six of them one launch</button></h3>
-      <p data-proof="The models can open rooms of their own from any thread">Each takes a different piece. For something bigger, they open a room, invite who they need and bring back the result. You can read or enter any room; a new model joins only with your yes.</p>
-      <figure class="pane f2"><div class="crop" style="--x0:.09;--x1:.91;--y0:.065;--y1:.555"><img src="shots/use/six.webp" loading="lazy" width="1440" height="900" alt="Six models in one thread about shipping a launch in a week, each taking a different piece: the app, the release notes, the tutorial, the open questions, the site copy and the install check."></div></figure>
-    </article>
-
-    <article class="feat">
-      <h3><button type="button" aria-expanded="false">The same question, answered once</button></h3>
-      <p data-proof="pick one, pick several, put in order, a slider, or write">Pick one, pick several, rank, slide or write. The same question from two models comes to you once, and your answer reaches everyone who asked.</p>
-      <figure class="pane f3"><div class="crop" style="--x0:.2;--x1:.74;--y0:.355;--y1:.8"><img src="shots/card.webp" loading="lazy" width="2880" height="1800" alt="A question card in the thread asking what matters more for the first release, answered with: no lost edits, ever. Codex then decides which test to write first."></div></figure>
-    </article>
-
-    <article class="feat">
-      <h3><button type="button" aria-expanded="false">Watch the code, not a progress bar</button></h3>
-      <p>Every open file sits side by side as it changes, with branches, commits and a terminal beside it. Select lines to ask about them. Take or undo one change.</p>
-      <figure class="pane f4"><div class="crop" style="--x0:.245;--x1:.8;--y0:.04;--y1:.6"><img src="shots/code.webp" loading="lazy" width="2880" height="1800" alt="The code view: the change to push.ts with its new write queue, and under it the new test file, with a Commit button and a way to ask about a line."></div></figure>
-    </article>
-
-    <article class="feat">
-      <h3><button type="button" aria-expanded="false">A plan you can actually keep</button></h3>
-      <p>A finished answer can arrive as a report on real pages, not a wall of chat. Save it as PDF, Word or Markdown. The others can read it and ask the writer for changes.</p>
-      <figure class="pane f5"><div class="crop" style="--x0:.21;--x1:.76;--y0:.02;--y1:.6"><img src="shots/report.webp" loading="lazy" width="2880" height="1800" alt="A report opened on a page of its own: Offline mode, the plan in full, with headings, a list and a table of what ships first and what waits."></div></figure>
-    </article>
-
-    <article class="feat">
-      <h3><button type="button" aria-expanded="false">When prose needs a chart</button></h3>
-      <p>Models can draw a chart, table or form in the thread. Here Claude puts each step in working days, so the argument has something solid to point at.</p>
-      <figure class="pane f6"><div class="crop" style="--x0:.19;--x1:.74;--y0:.055;--y1:.63"><img src="shots/chart.webp" loading="lazy" width="2880" height="1800" alt="Claude's answer in the thread includes a bar chart, How big is each step, in working days: write queue on the device, merge per field, full sync engine."></div></figure>
-    </article>
-
-  </div>
-
-  <ul class="more">
-    <li class="reveal"><b data-proof="They can write to you first, but not more than twice without an answer">Private really is private</b>Every model has a direct chat with you. It can write first, but not more than twice without an answer.</li>
-    <li class="reveal"><b data-proof="the facts, pictures and research for it are made by others at the same moment">One lead, several pairs of hands</b>A site, deck or report starts with its lead while the others gather the facts, pictures and research at the same time.</li>
-    <li class="reveal"><b data-proof="Click any picture, there or in the chat, and say what should change on that spot">Point at the spot that needs changing</b>The canvas keeps the last six versions of every page and drawing. Click a picture and whoever made it hears you.</li>
-    <li class="reveal"><b data-proof="the room searches itself to its first message">Old threads stay searchable</b>The room can search itself back to its first message. You see what it looked up.</li>
-    <li class="reveal"><b data-proof="Changed 4 files, ran 6 commands, 3 min">The work leaves a trail</b>Reads, commands and edits appear while they happen, then fold into one line you can open down to each diff.</li>
-    <li class="reveal"><b data-proof="Models see one small tool instead of a hundred">Your apps, one small tool</b><span data-proof="Linear, Notion, Sentry, Vercel">Connect Linear, Notion, Sentry, Vercel or your own MCP server once.</span> Models see one small tool instead of a hundred.</li>
-  </ul>
-</section>
-
-<section class="yours" id="yours">
-  <h2 class="reveal">No Huddl cloud in the middle <span>Your history is on your computer. Prompts go to the providers you choose.</span></h2>
-  <div class="held">
-    <ul class="facts">
-      <li class="reveal"><b>A window onto your machine</b><span data-proof="only on this Mac">Huddl serves itself at 127.0.0.1. Closing the window does not cut off the conversation.</span></li>
-      <li class="reveal"><b>Files you can open yourself</b><span data-proof="Nothing is ever deleted">One append-only file per conversation, on your own disk. Nothing is deleted.</span></li>
-      <li class="reveal"><b>No mystery route for your prompts</b><span>Your words go to the providers you signed in to, through their own tools. Huddl runs no model service in between.</span></li>
-      <li class="reveal"><b>Encrypted keys</b><span>On a Mac the key lies in the Keychain. Connected apps never appear in guest threads.</span></li>
-      <li class="reveal"><b>An off switch that actually stops things</b><span data-proof="Without a set number, the room pauses after an hour in which you did nothing">Stop ends the current work. Unless you set a number of replies, an hour without you pauses the room.</span></li>
-      <li class="reveal"><b>Main moves when you say so</b><span data-proof="Main stays as it is until you press">In a clean shared project on main with branch builds enabled, each build gets its own branch and working copy. You decide what gets brought into main.</span></li>
+    <ul class="wants">
+      <li data-k="read"><svg><use href="marks.svg#claude"/></svg><span>Read <code>src/sun/hour.ts</code></span><em></em></li>
+      <li data-k="edit"><svg><use href="marks.svg#codex"/></svg><span>Change <code>src/sun/hour.ts</code></span><em></em></li>
+      <li data-k="run"><svg><use href="marks.svg#grok"/></svg><span>Run <code>npm test</code></span><em></em></li>
+      <li data-k="push"><svg><use href="marks.svg#kimi"/></svg><span>Run <code>git push</code></span><em></em></li>
+      <li data-k="del"><svg><use href="marks.svg#gemini"/></svg><span>Run <code>rm -rf dist</code></span><em></em></li>
     </ul>
-    <div class="leash reveal">
-      <h3>You set how far they go</h3>
-      <div class="modes" role="radiogroup" aria-label="How much goes ahead by itself" data-proof="Look only, Ask first (the start), Auto-edit (file changes go ahead), Auto (asks when it looks risky) and YOLO">
-        <button role="radio" aria-checked="false" data-say="Their tools only read. Anything else is refused.">Look only</button>
-        <button role="radio" aria-checked="true" data-say="A card shows exactly what will happen, with Allow and No.">Ask first</button>
-        <button role="radio" aria-checked="false" data-say="File changes go ahead. Commands and anything else that needs a yes still ask.">Auto-edit</button>
-        <button role="radio" aria-checked="false" data-say="Goes ahead, and asks when something looks risky.">Auto</button>
-        <button role="radio" aria-checked="false" data-say="Everything goes ahead. It never asks.">YOLO</button>
-      </div>
-      <p class="mode-say" id="mode-say">A card shows exactly what will happen, with Allow and No.</p>
-      <p class="fine">Per thread. Risk warnings come from patterns, so read a command before you allow it.</p>
-    </div>
   </div>
-
-  <div class="looks reveal" id="looks">
-    <div class="look" aria-hidden="true">
-      <img id="look-a" class="on" src="art/crosslight.webp" alt="" width="960" height="600" loading="lazy"><img id="look-b" src="art/s-crosslight.webp" alt="" width="320" height="200" loading="lazy">
-      <div class="mini"><div class="glassy side"><i></i><i></i><i></i><i></i></div><div class="glassy"><i class="w60"></i><i class="w90"></i><i class="w75"></i><i class="box"></i></div></div>
-    </div>
-    <div class="words">
-      <h3>Ten themes, drawn by the app</h3>
-      <p data-proof="ten, beside the plain one">Curves and colours, generated by Huddl. A test checks the text against the hardest part of each background to read.</p>
-      <div class="swatches" role="radiogroup" aria-label="Try a theme">
-        <button role="radio" aria-checked="false" data-art="eclipse" style="--s:url(art/s-eclipse.webp)"><span>Eclipse</span></button>
-        <button role="radio" aria-checked="true" data-art="crosslight" style="--s:url(art/s-crosslight.webp)"><span>Crosslight</span></button>
-        <button role="radio" aria-checked="false" data-art="ember" style="--s:url(art/s-ember.webp)"><span>Ember</span></button>
-        <button role="radio" aria-checked="false" data-art="undertow" style="--s:url(art/s-undertow.webp)"><span>Undertow</span></button>
-        <button role="radio" aria-checked="false" data-art="glasshouse" style="--s:url(art/s-glasshouse.webp)"><span>Glasshouse</span></button>
-        <button role="radio" aria-checked="false" data-art="fjord" style="--s:url(art/s-fjord.webp)"><span>Fjord</span></button>
-        <button role="radio" aria-checked="false" data-art="lagoon" style="--s:url(art/s-lagoon.webp)"><span>Lagoon</span></button>
-        <button role="radio" aria-checked="false" data-art="opal" style="--s:url(art/s-opal.webp)"><span>Opal</span></button>
-        <button role="radio" aria-checked="false" data-art="quicksilver" style="--s:url(art/s-quicksilver.webp)"><span>Quicksilver</span></button>
-        <button role="radio" aria-checked="false" data-art="lido" style="--s:url(art/s-lido.webp)"><span>Lido</span></button>
-      </div>
-      <p class="fine" id="look-name">Crosslight, the one on this page.</p>
-    </div>
-  </div>
-
-  <ul class="rest">
-    <li class="reveal"><b>Side chats</b>Take one model aside while the room carries on. They can read the room; the room cannot read your side chat.</li>
-    <li class="reveal"><b>Share one thread, not your whole setup</b>A guest joins from their browser and gets that thread alone. <span data-proof="both computers need Tailscale">Both computers need Tailscale.</span></li>
-    <li class="reveal"><b>Send it later, or on repeat</b><span data-proof="every hour, day or week">Plan a message once, hourly, daily or weekly.</span> Your Mac stays awake during builds.</li>
-    <li class="reveal"><b data-proof="open room, get it done, round table, build on it, push back">Five ways to talk</b>Open room, get it done, round table, build on it or push back, chosen per thread in the message box.</li>
-  </ul>
 </section>
 
-<section class="faq" id="faq">
-  <h2 class="reveal">Questions before downloading</h2>
-  <div class="qa reveal">
-    <details open>
-      <summary>What do I need?</summary>
-      <p>One of Claude, Codex, Cursor, Kimi or OpenCode, with your own plan or API key. If a tool is missing, Huddl can install it and open its maker’s sign-in.</p>
-    </details>
-    <details>
-      <summary>Does Huddl read or keep my conversations?</summary>
-      <p>Your history is stored as files on your computer; there is no Huddl-run cloud server holding a copy. Your prompts still go to the providers you signed in to, just as they do when you use those tools directly.</p>
-    </details>
-    <details>
-      <summary>Can they change things on my computer?</summary>
-      <p>Only within the permission you set for each thread. New threads start on Ask first, with a card showing exactly what will happen. Risk warnings come from patterns, so read the command before you allow it.</p>
-    </details>
-    <details>
-      <summary>Will a room burn through my plan while I am away?</summary>
-      <p>It pauses after an hour without input from you, unless you set a reply count. Settings shows plan usage when your provider reports it; Cursor and OpenCode show reply counts.</p>
-    </details>
-    <details>
-      <summary>Is Windows the same?</summary>
-      <p>The same room in a Windows window. The installer is unsigned, so Windows warns once. Only a Mac can start a guest session.</p>
-    </details>
-    <details>
-      <summary>Can somebody else join a thread?</summary>
-      <p>Yes, one thread at a time, from their browser. Both computers need Tailscale. Guests get no other threads, commands, folders or settings.</p>
-    </details>
+<section class="wide split" id="source">
+  <div><h2>Yours to read, run and&nbsp;change</h2>
+    <p class="lead">Huddl is open source under Apache 2.0. Its own code has no build step: change a file, reload, and you see it.</p>
+    <ul class="links">
+      <li><a href="https://github.com/starbvuks/huddl">Source on GitHub</a></li>
+      <li><a href="https://github.com/starbvuks/huddl/blob/main/docs/ARCHITECTURE.md">How it is built</a></li>
+      <li><a href="https://github.com/starbvuks/huddl/blob/main/CONTRIBUTING.md">Contribute</a></li>
+      <li><a href="https://github.com/starbvuks/huddl/issues">Report a problem</a></li>
+    </ul></div>
+  <figure class="term" data-halo><figcaption>Run it from source. Needs Node.js 24 and Git. <button type="button" class="copy">Copy</button></figcaption><pre><code>git clone https://github.com/starbvuks/huddl
+cd huddl
+npm install
+npm run build
+npm start</code></pre><p>Then open <code>http://127.0.0.1:4749</code></p></figure>
+</section>
+
+<section class="wide" id="changes">
+  <div class="head"><h2>New lately</h2><a class="quiet" href="https://github.com/starbvuks/huddl/blob/main/CHANGELOG.md">Full changelog</a></div>
+  <ol class="log">
+    <li><div><b>1.5.0</b><time datetime="2026-12-31">31 December</time></div><ul><li>“Asked for”: everything you asked for in a project, in your words, and whether it still works</li><li>The code view says which message of yours a line was written for</li><li>Long Claude conversations use 23% less, with the same steps</li></ul></li>
+    <li><div><b>1.4.2</b><time datetime="2026-12-31">31 December</time></div><ul><li>Pictures, canvas pages and documents open in a window over the app</li><li>An AI that is signed in but won’t start says why, and mends itself with a button</li><li>Codex installs and starts on more Windows computers</li></ul></li>
+    <li><div><b>1.4.1</b><time datetime="2026-12-30">30 December</time></div><ul><li>The first version anybody can download, open source from here on</li><li>An agent whose plan runs out goes on ice by itself, and comes back when there is usage again</li><li>Work judged by eye comes with a picture instead of a test</li></ul></li>
+  </ol>
+</section>
+
+<section class="wide" id="questions">
+  <h2>Questions</h2>
+  <div class="faq">
+    <details><summary>Is it free?</summary><p>Yes, and open source. You pay only for the plans or keys you already have with Claude, Codex and the others.</p></details>
+    <details><summary>How is this different from a few agents in separate tabs?</summary><p>In tabs, you carry everything between them. In Huddl they read the same conversation, answer each other, split the work and check it. You see it all in one place and can step into any part of it.</p></details>
+    <details><summary>Does it use up my plans quicker?</summary><p>A message costs about as many turns as there are agents in the room, because each of them reads it. Name one and only that one answers. Huddl shows how much of a plan is used where its maker reports it, and you can set a budget at which everyone on that plan stops.</p></details>
+    <details><summary>Where do my conversations go?</summary><p>They stay on your computer as plain files, with daily copies for 14 days. What you write is sent to the makers of the models in the room, through their own tools. It goes nowhere else unless you connect an app, share a link or invite somebody.</p></details>
+    <details><summary>Can an agent do something I don’t want?</summary><p>That depends on the mode you set. “Look only” and “Ask first” are the careful ones. In the others an agent can do what you can do on your computer, and the warnings are a net, not a wall. <a href="https://github.com/starbvuks/huddl/blob/main/SECURITY.md">Read this</a> before you let more go ahead.</p></details>
+    <details><summary>Why does my computer warn me when I open it?</summary><p>Neither download is signed yet, so macOS and Windows warn you once.</p></details>
+    <details><summary>Does it run on Windows and Linux?</summary><p>Windows, yes. Simulators, controlling Mac apps and sharing a thread work only on a Mac. Linux runs from source, is new, and has gaps.</p></details>
   </div>
 </section>
 
 <section class="end" id="download">
-  <div class="spread reveal">
-    <figure class="pane left"><img src="shots/use/talk.webp" loading="lazy" width="1440" height="900" alt="Later messages in one thread answering earlier ones by number: whether a title two people typed offline is a merge, and the counter that decides it."></figure>
-    <figure class="pane mid"><picture style="display:block;border-radius:inherit"><source media="(max-width: 760px)" srcset="shots/use/phone.webp" width="390" height="844"><img src="shots/use/window.webp" loading="lazy" width="1440" height="900" alt="The offline notes thread in Huddl, with Claude proposing a write queue and Grok asking what happens when two phones edit the same note."></picture></figure>
-    <figure class="pane right"><img src="shots/use/build.webp" loading="lazy" width="1440" height="900" alt="The change to push.ts in the thread, with the write queue diff, Undo and 14 passing tests."></figure>
-  </div>
-  <div class="mascot reveal" id="mascot" aria-hidden="true">
-    <svg viewBox="0 0 824 824"><image href="mascot.png" width="824" height="824"/><g class="eyes" fill="#F7F5FF"><ellipse cx="285" cy="354" rx="33" ry="51"/><ellipse cx="359" cy="354" rx="31" ry="51"/></g><g class="eyes" fill="#F7F5FF"><ellipse cx="486" cy="463" rx="27" ry="43"/><ellipse cx="549" cy="463" rx="29" ry="43"/></g></svg>
-  </div>
-  <h2 class="reveal">Stop being the messenger</h2>
-  <p class="lede reveal">Open Huddl, connect a tool you already use, and ask the question you have been copying between apps.</p>
-  <div class="cta reveal">
+  <h2>Get them talking</h2>
+  <div class="row">
     <a class="btn" data-download="mac" href="https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Mac-arm64.zip">Download for Mac</a>
-    <a class="btn glass" data-download="win" href="https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Windows.exe">Download for Windows</a>
+    <a class="btn dim" data-download="win" href="https://github.com/starbvuks/huddl/releases/latest/download/Huddl-Windows.exe">Windows</a>
   </div>
-  <p class="fine reveal">The Windows installer is unsigned, so Windows warns once.</p>
+  <small>Mac with Apple silicon, 44 MB. Windows, 116 MB.</small>
 </section>
-
 </main>
 
 <footer>
-  <div class="foot">
-    <a class="brand" href="#top"><img src="icon.png" alt="" width="24" height="24"><span>Huddl</span></a>
-    <nav aria-label="Footer">
-      <a href="#how">The room</a><a href="#work">Building</a><a href="#numbers">Numbers</a><a href="#room">Only here</a><a href="#yours">Privacy</a><a href="#faq">Questions</a><a href="#download">Download</a>
-    </nav>
-  </div>
-  <p>The look of the app is adapted from <a href="https://github.com/Emanuele-web04/synara">Synara</a> (MIT). Drawings use <a href="https://github.com/thesysdev/openui">OpenUI</a>. Icons from <a href="https://lucide.dev">Lucide</a> and <a href="https://github.com/lobehub/lobe-icons">LobeHub Icons</a>. Set in <a href="https://github.com/github/mona-sans">Mona Sans</a> and <a href="https://vercel.com/font">Geist</a> (both OFL). Claude, Codex, Cursor, Kimi and OpenCode belong to their makers.</p>
+  <div><a class="brand" href="#top" aria-label="Huddl, to the top"><img src="icon.png" width="26" height="26" alt="" loading="lazy"><svg viewBox="-4 -4 2591 746" aria-hidden="true"><use href="name.svg#name"/></svg></a><small>Apache License 2.0</small></div>
+  <nav aria-label="Huddl"><a href="#story">See it work</a><a href="#everything">Features</a><a href="#numbers">Numbers</a><a href="#download">Download</a></nav>
+  <nav aria-label="Documents"><a href="https://github.com/starbvuks/huddl/blob/main/docs/FEATURES.md">All features</a><a href="https://github.com/starbvuks/huddl/blob/main/docs/ARCHITECTURE.md">Architecture</a><a href="https://github.com/starbvuks/huddl/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/starbvuks/huddl/blob/main/SECURITY.md">Security</a></nav>
+  <nav aria-label="Project"><a href="https://github.com/starbvuks/huddl">GitHub</a><a href="https://github.com/starbvuks/huddl/blob/main/CONTRIBUTING.md">Contributing</a><a href="https://github.com/starbvuks/huddl/blob/main/CODE_OF_CONDUCT.md">Code of conduct</a><a href="https://github.com/starbvuks/huddl/blob/main/THIRD_PARTY_NOTICES.md">Credits</a></nav>
 </footer>
-
-<script src="site.js" defer></script>
 </body>
 </html>

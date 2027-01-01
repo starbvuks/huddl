@@ -26,6 +26,7 @@ const STATE = {
     broken: ['Broken', 'circle-alert', 'broken'],
     leaving: ['Being taken out', '', ''],
     gone: ['Taken back', 'undo-2', 'gone'],
+    before: ['From before', 'history', ''], // from a conversation that was brought in, and not looked at here yet
     talk: ['Only talked about', 'message-circle', 'talk'],
   },
   PAGE = 40,
@@ -67,11 +68,13 @@ const row = a => {
     when =
       a.state === 'there' && a.when
         ? `Done ${ago(a.when) === 'now' ? 'just now' : `${ago(a.when)} ago`}`
-        : left && left < n && !['leaving', 'gone'].includes(a.state)
-          ? `${n - left} of ${n} done`
-          : STATE[a.state][0],
+        : a.state === 'before'
+          ? `${a.old.files ? 'Worked on' : 'Asked'} in ${a.old.app}, not checked here`
+          : left && left < n && !['leaving', 'gone'].includes(a.state)
+            ? `${n - left} of ${n} done`
+            : STATE[a.state][0],
     faces = [...new Set(a.jobs.map(j => j.by).filter(Boolean))].slice(0, 3).map(who).join('');
-  return `<details class="job asRow ${cls}" data-job="ask:${a.n}" data-n="${a.n}"><summary><span class="lamp">${lamp(a.state)}</span><span class="grow"><b class="asWords">${esc(a.text)}</b><small>${esc(when)}</small></span><span class="asFaces">${faces}</span></summary><div class="in">${a.jobs.slice(-MOST).toReversed().map(jobRow).join('')}${a.jobs.length > MOST ? `<small class="asRest">and ${a.jobs.length - MOST} more before that</small>` : ''}<div class="asDo"><button class="btn" data-do="goto" data-n="${a.n}">In the chat</button>${a.state === 'talk' ? `<button class="btn" data-do="askedMake" data-n="${a.n}">Have it made</button>` : `<button class="btn" data-do="askedChange" data-n="${a.n}">Change it</button>`}${a.jobs.some(j => j.commit) && !['leaving', 'gone'].includes(a.state) ? `<button class="btn" data-do="askedBack" data-n="${a.n}">Take it back</button>` : ''}</div></div></details>`;
+  return `<details class="job asRow ${cls}" data-job="ask:${a.n}" data-n="${a.n}"><summary><span class="lamp">${lamp(a.state)}</span><span class="grow"><b class="asWords">${esc(a.text)}</b><small>${esc(when)}</small></span><span class="asFaces">${faces}</span></summary><div class="in">${a.old?.came ? `<p class="asCame"><small>What came of it there</small>${esc(a.old.came)}</p>` : ''}${a.jobs.slice(-MOST).toReversed().map(jobRow).join('')}${a.jobs.length > MOST ? `<small class="asRest">and ${a.jobs.length - MOST} more before that</small>` : ''}<div class="asDo"><button class="btn" data-do="goto" data-n="${a.n}">In the chat</button>${a.state === 'talk' || (a.state === 'before' && !a.old.files) ? `<button class="btn" data-do="askedMake" data-n="${a.n}">Have it made</button>` : `<button class="btn" data-do="askedChange" data-n="${a.n}">Change it</button>`}${a.jobs.some(j => j.commit) && !['leaving', 'gone'].includes(a.state) ? `<button class="btn" data-do="askedBack" data-n="${a.n}">Take it back</button>` : ''}</div></div></details>`;
 };
 function draw(box) {
   const id = top();
