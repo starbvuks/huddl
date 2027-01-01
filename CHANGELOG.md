@@ -217,6 +217,7 @@ The first tagged version. It began on 2026-12-26 as "Idea Room" and has been cal
 - **Windows**: an app with an installer, tested on Windows on GitHub.
 
 [Unreleased]: https://github.com/starbvuks/huddl/commits/main
+[1.6.1]: https://github.com/starbvuks/huddl/releases/tag/v1.6.1
 [1.6.0]: https://github.com/starbvuks/huddl/releases/tag/v1.6.0
 [1.5.0]: https://github.com/starbvuks/huddl/releases/tag/v1.5.0
 [1.4.2]: https://github.com/starbvuks/huddl/releases/tag/v1.4.2

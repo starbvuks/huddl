@@ -27,16 +27,17 @@ test('how much of the processor was in use between two looks', () => {
 });
 
 test('who waits begins one by one while the processor has room, up to the limit', async () => {
-  const { q, backs } = line({ busy: () => 0.5, tight: () => 0 });
+  // A beat long enough that a slow computer waking up late does not see two at once.
+  const { q, backs } = line({ busy: () => 0.5, tight: () => 0 }, { everyMs: 300 });
   await wait(5);
   assert.equal(backs.length, 2);
-  await wait(30);
+  await wait(330);
   assert.equal(backs.length, 3, 'one more, not all at once');
-  await wait(200);
+  await wait(1200);
   assert.equal(backs.length, 5);
   for (let i = 0; i < 8; i++) {
     backs[i]();
-    await wait(25);
+    await wait(320);
   }
   assert.equal(q.on.size, 0);
   assert.equal(backs.length, 8);
