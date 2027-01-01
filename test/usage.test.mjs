@@ -46,6 +46,9 @@ test("each tool's own words become the same few numbers", () => {
       { label: 'This month', used: 100 },
     ],
   );
+  const said = more => fromKimi({ kind: 'ok', quota: { usages: { monthTotal: { usedRatio: 0.1 }, ...more } } }).says;
+  assert.match(said({}), /two Kimi gives for coding/);
+  assert.equal(said({ limit7d: { usedRatio: 0.2 } }), undefined);
   assert.throws(() => fromKimi({ kind: 'error', message: 'sign in' }), /sign in/);
   assert.deepEqual(fromClaude('nothing useful'), { limits: [] });
 });

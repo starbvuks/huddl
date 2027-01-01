@@ -37,7 +37,7 @@ export const limits = (u, own = '') =>
       const cap = u.caps?.[l.label];
       return `<div class="limit"><div><span class="grow">${esc(l.label)}</span>${l.resets ? `<small>${esc(resets(l.resets))}</small>` : ''}<b>${own ? said(l.used, cap ?? 100) : `${l.used}%`}</b></div>${own ? knob(l, cap ?? 100, own) : bar(l, cap)}</div>`;
     })
-    .join('');
+    .join('') + (u.says ? `<p class="aside">${esc(u.says)}</p>` : '');
 const money = n => `$${n < 100 ? n.toFixed(2) : Math.round(n).toLocaleString()}`;
 export const costs = (u, id) =>
   u.limits

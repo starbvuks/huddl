@@ -130,6 +130,17 @@ test('everybody may be out at once; when the meter starts over they come back an
   assert.match(h.of('ann')[0].p, /Are you there/);
 });
 
+test('a budget goes on when its meter gets its right name', () => {
+  const h = house();
+  h.usage.cursor = { limits: [{ label: 'This month', used: 20 }] };
+  h.budgets.set('cursor', 'This month', 40);
+  h.budgets.look();
+  assert.deepEqual(h.budgets.caps.cursor, { 'This month': 40 });
+  h.usage.cursor = { limits: [{ label: 'This week', used: 20 }] };
+  h.budgets.look();
+  assert.deepEqual(h.budgets.caps.cursor, { 'This week': 40 });
+});
+
 test('raising the line, or taking it away, brings them back at once; somebody the user put on ice stays there', async () => {
   const h = house(),
     t = h.open('one', [h.seat('Ann', 'claude'), h.seat('Bob', 'claude'), h.seat('Cy', 'codex')]);

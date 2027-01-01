@@ -234,8 +234,17 @@ export class Budgets {
     return by.size;
   }
   // Every few seconds: whoever is at something past the line stops, whoever has room again comes back. A thread where nothing goes on is left alone until something does.
+  /** Cursor's seven-day plan was called a month until its meter got the right name: the budget set under the old one goes on. */
+  renamed() {
+    const { 'This month': old, ...c } = this.caps.cursor ?? {},
+      has = label => this.limits('cursor').some(l => l.label === label);
+    if (!old || this.keyed('cursor') || has('This month') || !has('This week')) return;
+    this.caps.cursor = { 'This week': old, ...c };
+    this.keep();
+  }
   look() {
     this.wet();
+    this.renamed();
     const back = new Map();
     for (const t of this.rooms.threads.values()) {
       if (t.meta.archived) continue;

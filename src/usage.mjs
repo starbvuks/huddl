@@ -86,6 +86,9 @@ export function fromKimi(d) {
         used: pct(u[k].usedRatio * 100),
         ...(u[k].resetAt ? { resets: u[k].resetAt } : {}),
       })),
+    ...(u.limit7d
+      ? {}
+      : { says: 'These are the two Kimi gives for coding. Its weekly number is only in its chat app.' }),
   };
 }
 // Cursor's page is a drawing for a person: rows of 'Included 42% used' under a line with the plan and the day it starts over.

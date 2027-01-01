@@ -1581,6 +1581,8 @@ const codexRpc = (cwd, all = false, closed = false) =>
                 },
               },
             }),
+        // Summing up keeps what was said to it word for word. With a line set for short chats it started over almost at that line, every few minutes, half a minute each. Codex itself holds this to what the model can take.
+        model_auto_compact_token_limit: 200_000,
         web_search: seat.web ? 'live' : 'disabled',
         'mcp_servers.room.url': seat.door,
         'mcp_servers.room.default_tools_approval_mode': 'approve',

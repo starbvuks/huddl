@@ -142,7 +142,7 @@ test('a merge that was cut off never keeps later work out, and nothing uncommitt
   const { root, git, copies, change } = await project(t),
     note = path.join(root, '.git/MERGE_AUTOSTASH'),
     old = new Date(Date.now() - 60_000),
-    words = f => readFile(path.join(root, f), 'utf8'),
+    words = async f => (await readFile(path.join(root, f), 'utf8')).replaceAll('\r', ''),
     leave = async () => {
       await writeFile(note, `${git(root, 'stash', 'create')}\n`);
       await utimes(note, old, old);
@@ -199,7 +199,7 @@ test('work comes in although somebody holds the folder for a moment', async t =>
   await writeFile(lock, '');
   setTimeout(() => rm(lock), 900);
   assert.equal((await copies.bring(a)).ok, true);
-  assert.equal(await readFile(path.join(root, 'b.txt'), 'utf8'), 'b\n');
-  assert.equal(await readFile(path.join(root, 'a.txt'), 'utf8'), 'not committed\n');
+  assert.equal((await readFile(path.join(root, 'b.txt'), 'utf8')).replaceAll('\r', ''), 'b\n');
+  assert.equal((await readFile(path.join(root, 'a.txt'), 'utf8')).replaceAll('\r', ''), 'not committed\n');
   assert.equal(git(root, 'stash', 'list'), '');
 });
