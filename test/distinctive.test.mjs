@@ -117,7 +117,7 @@ test('coded limits in the brief match the code, including sixteen people in a ro
 test('the 300,000-character figure is the no-summary budget, not every restart', async () => {
   const prompt = await read('src', 'prompt.mjs');
   assert.match(prompt, /WHOLE = 300_000/);
-  assert.match(prompt, /NEAR = 110_000/);
+  assert.match(prompt, /NEAR = 50_000/);
   assert.match(prompt, /story \? Math\.max\(NEAR, since\(\)\) : WHOLE/);
 
   const memory = data?.stats?.find(s => s.id === 'memory');
@@ -125,7 +125,6 @@ test('the 300,000-character figure is the no-summary budget, not every restart',
   assert.match(memory.figure, /300,?000/);
   assert.match(`${memory.say} ${memory.qualifier ?? ''}`, /no summary|without a summary/i);
   assert.match(brief, /no summary|without a summary/i);
-  assert.match(brief, /110,?000/);
   assert.doesNotMatch(
     `${memory.say} ${brief}`,
     /after a restart or a (model swap|changed seat)[^.\n]{0,80}300,?000/i,

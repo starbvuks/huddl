@@ -1,6 +1,6 @@
 // A long conversation in short, kept up to date in the background. Someone who starts fresh gets this and the last stretch word for word, instead of everything from the beginning.
-const NEAR = 110_000,
-  STEP = 60_000,
+const NEAR = 50_000,
+  STEP = 30_000,
   BITE = 150_000,
   FAR = 600_000,
   KEEP = 9000;

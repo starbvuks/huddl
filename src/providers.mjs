@@ -437,6 +437,19 @@ const claudeKey = (s, cwd) => ({
     BASH_MAX_TIMEOUT_MS: '7200000',
     MCP_TOOL_TIMEOUT: '600000',
   });
+// When its conversation is full, Claude writes down what it had before it goes on. Left alone that is some 80,000 characters and four minutes, most of it
+// what the room keeps anyway, and it goes on half full again. So the room is the long memory, and it keeps only what nobody else has.
+const SUM_UP = `This conversation goes on in Huddl, which keeps every message of the room, every decision, every job and every file, and gives you back what matters the moment you go on. So be brief: at most 900 words in all, as short lines. This holds over anything else you were told about such a summary.
+Leave out: what the user and the others wrote that is not about your own work, how the room works, code, file contents, guides and references you can open again, and work that is finished and handed in.
+Write, in this order, what you need to go on without asking anybody:
+- every job that is yours and not finished, also one you have not begun: what it is, in the words it was given to you, which files, and how far it is
+- what has to hold for it: every limit the user set, word for word, and what you agreed with somebody
+- what you are in the middle of and the very next step
+- files you changed and did not hand in yet, and why
+- what you saw work yourself, apart from what somebody else told you
+- what you tried that did not work, and why
+- exact paths, branches, commits, ports, ids and commands you need again, and what is still running and whose it is
+- what you wait for, and from whom`;
 const claudeArgs = (s, more = []) => [
   '-p',
   '--model',
@@ -692,6 +705,12 @@ class ClaudeAgent {
     c.on('error', e => gone(e.message));
     c.on('close', () => gone(c.err.trim().split('\n').pop() || 'stopped before finishing'));
     readJson(c.stdout, m => this.hear(c, m));
+    // It asks the room before it sums itself up (SUM_UP), also where the user's own hooks stay off.
+    this.say(c, {
+      type: 'control_request',
+      request_id: 'keep',
+      request: { subtype: 'initialize', hooks: { PreCompact: [{ hookCallbackIds: ['keep'] }] } },
+    });
     return c;
   }
   say(c, o) {
@@ -709,6 +728,11 @@ class ClaudeAgent {
   async hear(c, m) {
     const t = this.active?.child === c ? this.active : null;
     t?.beat();
+    if (m.type === 'control_request' && m.request?.subtype === 'hook_callback')
+      return this.say(c, {
+        type: 'control_response',
+        response: { subtype: 'success', request_id: m.request_id, response: { systemMessage: SUM_UP } },
+      });
     if (m.type === 'control_request' && m.request?.subtype === 'can_use_tool') {
       const { tool_name: name, input = {}, tool_use_id: key } = m.request,
         q = fromClaude(name, input, this.seat.web);

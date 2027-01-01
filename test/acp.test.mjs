@@ -222,7 +222,8 @@ test('one that never answers does not keep anybody waiting for ever', async t =>
 test('a model that is gone, a program that is gone, a folder that is gone', async t => {
   const { p, agent, work } = sit(t, 'fine');
   await assert.rejects(agent({ model: 'gone' }).turn('hi', quiet), /does not offer this model any more/);
-  rmSync(work, { recursive: true });
+  p.kill(); // Windows keeps a folder as long as something runs in it
+  rmSync(work, { recursive: true, maxRetries: 20, retryDelay: 100 });
   await assert.rejects(agent({ model: 'big' }).turn('hi', quiet), /folder of this thread is not there/);
   p.put('fake', { name: 'Fakey', sub: '', gives: '', cmd: path.join(work, 'nobody'), args: [], mac: '', win: '' });
   await assert.rejects(agent().turn('hi', quiet), /Fakey is not installed/);

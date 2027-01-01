@@ -17,6 +17,7 @@ const CLAUDE = `${HEAD}
 const at = process.argv.indexOf('--resume'), id = at < 0 ? 'c' + process.pid : process.argv[at + 1], f = process.env.SPEND_DIR + '/' + id;
 let sum = at < 0 ? { n: 0, turns: 0, kid: 0, cost: 0 } : JSON.parse(fs.readFileSync(f, 'utf8'));
 each(m => {
+  if (m.request?.subtype === 'initialize') return;
   if (m.type === 'control_request') return end(3);
   if (m.type !== 'user') return;
   const text = m.message.content[0].text;

@@ -22,7 +22,17 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: git config --global core.autocrlf ${{ matrix.crlf }} && node --test --test-force-exit --test-timeout=90000 --test-reporter=spec ${{ inputs.only }}
+      # Each file by itself, with an end to it: one that hangs is named instead of holding up everything.
+      - run: |
+          git config --global core.autocrlf ${{ matrix.crlf }}
+          mkdir -p /d/tmp/said
+          one() {
+            f=/d/tmp/said/$(basename "$1").txt
+            timeout -k 5 200 node --test --test-force-exit --test-timeout=90000 --test-reporter=spec "$1" > "$f" 2>&1 < /dev/null && echo "ok   $1" && return 0
+            echo "FAIL $1 ($?)"; tail -n 70 "$f"; return 1
+          }
+          export -f one
+          printf '%s\n' ${{ inputs.only || 'test/*.test.mjs' }} | xargs -P 4 -I{} bash -c 'one {}'
         shell: bash
   # The installer itself, the same file people are given. It is kept as a release called "try", not in Git.
   installer:
